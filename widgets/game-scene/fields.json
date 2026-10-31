@@ -13,6 +13,25 @@
     "group": "Deck",
     "options": { "fury": "Fury", "body": "Body", "order": "Order", "calm": "Calm", "mind": "Mind", "chaos": "Chaos" }
   },
+  "layout": {
+    "type": "dropdown",
+    "label": "Layout",
+    "value": "solo",
+    "group": "Layout",
+    "options": { "solo": "Solo: one camera", "duo": "Duo: two cameras with name tags" }
+  },
+  "hostName": {
+    "type": "text",
+    "label": "Your name tag (duo layout)",
+    "value": "Chris",
+    "group": "Layout"
+  },
+  "guestName": {
+    "type": "text",
+    "label": "Guest's name tag (duo layout; !guest changes it live)",
+    "value": "",
+    "group": "Layout"
+  },
   "barTitle": {
     "type": "text",
     "label": "Bar title (deck name, or a stream title)",

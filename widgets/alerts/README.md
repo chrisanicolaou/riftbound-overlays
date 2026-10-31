@@ -19,7 +19,7 @@ A strip over the top of the game for every Twitch follow, sub, gift sub, cheer a
 
 ## StreamElements
 
-1. Open the game scene's overlay and add a Custom Widget. Set it to position 0,0 and size 1920×1080, and keep it above the game-scene widget.
+1. Open the game scene's overlay (and the duo overlay, if you have one) and add a Custom Widget. Set it to position 0,0 and size 1920×1080, and keep it above the game-scene widget.
 2. In the widget's editor, paste `html.html` into HTML, `css.css` into CSS, `js.js` into JS and `fields.json` into FIELDS. Click Done, then save the overlay.
 3. In the widget's settings:
    - Pick the deck's Primary and Secondary domains.

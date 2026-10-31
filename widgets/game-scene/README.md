@@ -2,6 +2,8 @@
 
 Camera top left, chat below it, the game at 75% (1440×810) top right, and a bar under the game. It's one StreamElements widget covering the whole 1920×1080 canvas. The camera and game are OBS sources placed *under* the overlay, and they show through rounded holes in its backdrop. Chat comes from a ProChat Browser Source placed *over* it.
 
+A duo layout, for streams with a co-commentator or coach, swaps the single camera for two (see [Duo layout](#duo-layout)).
+
 The backdrop is the design system's shatter Backdrop: the deck's two colours as grainy shards drifting slowly down and to the right over a graphite fade. The shards are kept out from behind the chat panel and the bar, so those stay plain.
 
 The bar, left to right:
@@ -10,6 +12,12 @@ The bar, left to right:
 - **Current opponent:** e.g. "Renekton". Hidden until set.
 - **Ticker:** your info lines plus the latest follower, sub and raid, one every N seconds. A new follower, sub or raid shows straight away. Events are Twitch only.
 - **Record:** the stream's wins and losses.
+
+## Duo layout
+
+Set Layout to Duo and the left column holds two 5:4 cameras, yours on top and the guest's below. Each camera has a name tag in its bottom left corner, yours in the deck's primary colour and the guest's in its secondary. Chat shrinks to fit below them. Everything else is the same as the solo layout.
+
+A duo stream gets its own StreamElements overlay and OBS scene, with this same widget set to Duo. Both overlays share the record, opponent, sub train, colours and title, so switching scenes mid-stream carries them over.
 
 ## Sub train
 
@@ -34,6 +42,8 @@ The emoji and the loops while a train runs are a deliberate departure from the d
    - Type the bar title, and pick the deck's Primary / Secondary domains. The domains only set the overlay's colours.
    - Write the ticker lines as `Label: text`, separated by `|`. For example: `YouTube: @handle | Deck list: type !deck in chat`.
    - Under "Sub train", choose whether to show it, how many seconds each sub keeps it going (default 120), how many subs before it appears (2) and how many subs make a level (5).
+   - Leave Layout on Solo.
+4. For duo streams, create a second 1920×1080 overlay the same way, with the same four tabs pasted in. Set its Layout to Duo and type your name tag and the guest's. Add the alerts widget to this overlay too (see `widgets/alerts/README.md`).
 
 ## Chat commands
 
@@ -50,14 +60,18 @@ From you or a moderator, in Twitch chat (ProChat can send them). StreamElements 
 | `!colors` | goes back to the Primary / Secondary settings |
 | `!title Kai'Sa coaching from willwin` | sets the bar title (up to 60 characters) |
 | `!title` | goes back to the bar title setting |
+| `!guest Priya K` | sets the guest camera's name tag in the duo layout (up to 24 characters) |
+| `!guest` | goes back to the guest name setting |
 
 The record and opponent are saved in StreamElements, so they survive reloads. They start fresh when nothing has changed for 6 hours (the "fresh record" setting), so each stream starts at 0–0.
 
-Colours and title are saved too, but they stay until the next `!colors` or `!title`. While they're set, editing the colour or title settings in StreamElements changes nothing; send `!colors` or `!title` on its own to go back to the settings.
+Colours, title and guest name are saved too, but they stay until the next `!colors`, `!title` or `!guest`. While they're set, editing those settings in StreamElements changes nothing; send the command on its own to go back to the settings.
 
 ## OBS scene, top to bottom
 
 Set each one with Edit Transform (Ctrl+E): position, then size with the bounding box type set to "Stretch to bounds".
+
+In each StreamElements overlay's Browser Source properties, tick "Shutdown source when not visible". Then only the scene on air runs, and alerts don't play twice when you have both a solo and a duo scene. The overlay reloads when you switch to its scene and picks up the record, train and so on from StreamElements; a fade transition hides the moment it takes to load.
 
 | Source | Type | Position | Size |
 |---|---|---|---|
@@ -67,6 +81,24 @@ Set each one with Edit Transform (Ctrl+E): position, then size with the bounding
 | Game capture | window or game capture | 432, 48 | 1440×810 |
 
 The ProChat URL contains an access token. Keep it in OBS only, never in this repo.
+
+### Duo scene
+
+| Source | Type | Position | Size |
+|---|---|---|---|
+| ProChat overlay | a new Browser Source with the same ProChat URL, 312×328 | 72, 680 | 312×328 |
+| StreamElements overlay | the duo overlay's Browser Source, 1920×1080 | 0, 0 | 1920×1080 |
+| Camera | Add Existing: your camera, cropped 5:4 (e.g. crop 285 left and right on a 1920×1080 camera) | 48, 48 | 360×288 |
+| Guest camera | Browser Source with the guest's VDO.Ninja view link, 360×288 | 48, 360 | 360×288 |
+| Game capture | Add Existing: your game capture | 432, 48 | 1440×810 |
+
+The guest's camera comes in through VDO.Ninja, which is free and needs nothing installed:
+
+1. Pick a stream ID nobody would guess, and send the guest `https://vdo.ninja/?push=<stream ID>`. They open it, choose their camera and start it.
+2. The guest camera's Browser Source URL is `https://vdo.ninja/?view=<stream ID>&cover`. `&cover` scales and crops their video to fill the box, whatever their camera's size.
+3. If you talk over a Discord call, tick "Control audio via OBS" in that Browser Source and mute it in the audio mixer, so their voice isn't heard twice.
+
+The guest can watch the game through a Discord screen share, which has less delay than the stream. Keep the stream ID out of this repo too.
 
 ## ProChat overlay settings
 
@@ -82,6 +114,6 @@ Names keep each viewer's platform colour. ProChat can't change that.
 
 ## Preview
 
-Run `python -m http.server 8765` in the repo root, then open `http://localhost:8765/preview/?w=game-scene&primary=calm&secondary=order`. Any field can go in the query string, so add `&trainSeconds=15` to watch a sub train end quickly. Chat in the preview is a mock of ProChat with made-up messages. In the browser console, `sendChat("!win")` sends a command as the broadcaster, and `sendEvent("follower-latest", { name: "someone" })` fires an event.
+Run `python -m http.server 8765` in the repo root, then open `http://localhost:8765/preview/?w=game-scene&primary=calm&secondary=order`. Any field can go in the query string, so add `&trainSeconds=15` to watch a sub train end quickly, or `&layout=duo&guestName=willwin` for the duo layout. Chat in the preview is a mock of ProChat with made-up messages. In the browser console, `sendChat("!win")` sends a command as the broadcaster, and `sendEvent("follower-latest", { name: "someone" })` fires an event.
 
 To start a sub train, send two or more subs: `sendEvent("subscriber-latest", { name: "someone", amount: 1 })`. A gift bomb is `sendEvent("subscriber-latest", { bulkGifted: true, sender: "someone", amount: 50 })`. The unit tests for the train's counting and timing run with `node --test tests/game-scene-train.test.js`.

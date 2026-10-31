@@ -1,12 +1,15 @@
 // Game scene: cuts the backdrop's see-through holes, fills the bar (title, current opponent, ticker) and keeps the stream's W/L record.
+// The `layout` setting picks one camera (solo) or two with name tags (duo); a duo stream uses a second overlay with the
+// same widget set to duo. Both share the store, so switching scenes mid-stream keeps the record, opponent and train.
 // Chat commands, from the broadcaster or a moderator:
 //   !win  !loss  !undo  !reset        record
 //   !vs Renekton                      current opponent (!vs alone clears it)
 //   !colors red blue                  the deck's colours, here and in the alerts widget (alone: back to the settings)
 //   !title Kai'Sa                     the bar title (alone: back to the setting)
+//   !guest willwin                    the guest camera's name tag, duo layout (alone: back to the setting)
 // The record and opponent are saved in the StreamElements store, so they survive reloads.
-// They start fresh once nothing has changed for `resetHours`. Colours and title are saved too, and stay until the next
-// command.
+// They start fresh once nothing has changed for `resetHours`. Colours, title and guest name are saved too, and stay until
+// the next command.
 // Sub train: every sub, resub and gift sub (a gift bomb counts all its subs) adds to a train that takes the ticker's
 // place in the bar from its `trainShowFrom`th sub. Each sub refills its `trainSeconds` timer; every `trainLevelEvery`
 // subs is a level, and the train picks up speed up to level 5. When the timer runs out it shows "Train over" for
@@ -15,6 +18,7 @@
 const STORE_KEY = 'rbGameScene';
 const COLOURS_KEY = 'rbColours'; // shared with the alerts widget
 const TITLE_KEY = 'rbTitle';
+const GUEST_KEY = 'rbGuest';
 const COLOURS = { red: 'fury', orange: 'body', yellow: 'order', green: 'calm', blue: 'mind', purple: 'chaos' };
 const LATEST = { 'follower-latest': 'follower', 'subscriber-latest': 'sub', 'raid-latest': 'raid' };
 const LATEST_LABELS = { follower: 'Latest follower', sub: 'Latest sub', raid: 'Latest raid' };
@@ -23,6 +27,7 @@ let fields = {};
 let state = { results: [], vs: '', updated: 0 };
 let savedColours = null; // what the last !colors saved
 let savedTitle = null; // what the last !title saved
+let savedGuest = null; // what the last !guest saved
 const latest = { follower: '', sub: '', raid: '' };
 const seenMessages = [];
 let tickerIndex = -1;
@@ -51,10 +56,11 @@ function maskOut(target, els) {
   target.style.maskImage = url;
 }
 
-// The backdrop is see-through wherever a [data-hole] frame sits, and its shards stay out from behind
-// [data-no-shards] panels, so those only blur the plain ground.
+// The backdrop is see-through wherever a [data-hole] frame sits (the guest camera's only in the duo layout), and its
+// shards stay out from behind [data-no-shards] panels, so those only blur the plain ground.
 function cutHoles() {
-  maskOut(document.getElementById('backdrop'), document.querySelectorAll('[data-hole]'));
+  const shown = [...document.querySelectorAll('[data-hole]')].filter((el) => el.offsetWidth);
+  maskOut(document.getElementById('backdrop'), shown);
   maskOut(document.getElementById('shards'), document.querySelectorAll('[data-no-shards]'));
 }
 
@@ -113,7 +119,7 @@ function canControl(data) {
     /(^|,)broadcaster\//.test(tags.badges || '') || yt.isChatOwner || yt.isChatModerator;
 }
 
-// -- Colours and title ----------------------------------------------------
+// -- Colours, title and names ------------------------------------------------
 
 // What "!colors red blue" (or !colours) asks for: the two domains, both '' to go back to the widget's settings (the
 // command on its own), or null if it isn't a colours command with two known colours.
@@ -143,9 +149,23 @@ function titleToShow(saved, fields) {
   return saved && typeof saved.title === 'string' && saved.title ? saved.title : fields.barTitle || '';
 }
 
+// What "!guest ..." asks for: the guest camera's new name tag, '' to go back to the widget's setting, or null if it
+// isn't !guest.
+function guestCommand(text) {
+  const trimmed = text.trim();
+  const command = trimmed.split(/\s+/)[0].toLowerCase();
+  return command === '!guest' ? trimmed.slice(command.length).trim().slice(0, 24) : null;
+}
+
+function guestToShow(saved, fields) {
+  return saved && typeof saved.guest === 'string' && saved.guest ? saved.guest : fields.guestName || '';
+}
+
 function renderLook() {
   Object.assign(scene().dataset, coloursToShow(savedColours, fields));
   setText('bar-title', titleToShow(savedTitle, fields));
+  setText('host-tag', fields.hostName);
+  setText('guest-tag', guestToShow(savedGuest, fields));
   fitTitle();
 }
 
@@ -153,6 +173,7 @@ async function loadLook() {
   try {
     savedColours = window.SE_API && await SE_API.store.get(COLOURS_KEY);
     savedTitle = window.SE_API && await SE_API.store.get(TITLE_KEY);
+    savedGuest = window.SE_API && await SE_API.store.get(GUEST_KEY);
   } catch (e) { /* nothing saved yet */ }
 }
 
@@ -169,10 +190,16 @@ function onChat(data) {
   const text = data.text.trim();
   const colours = coloursCommand(text);
   const title = titleCommand(text);
-  if (colours || title !== null) {
+  const guest = guestCommand(text);
+  if (colours || title !== null || guest !== null) {
     if (colours) savedColours = colours;
-    else savedTitle = { title };
-    if (window.SE_API) SE_API.store.set(colours ? COLOURS_KEY : TITLE_KEY, colours || savedTitle);
+    else if (title !== null) savedTitle = { title };
+    else savedGuest = { guest };
+    if (window.SE_API) {
+      if (colours) SE_API.store.set(COLOURS_KEY, colours);
+      else if (title !== null) SE_API.store.set(TITLE_KEY, savedTitle);
+      else SE_API.store.set(GUEST_KEY, savedGuest);
+    }
     renderLook();
     return;
   }

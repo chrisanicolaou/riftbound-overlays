@@ -5,7 +5,11 @@
      camera  48,48    360x360
      game    432,48   1440x810
      chat    72,440   312x568  (the ProChat browser source, inside the chat panel; 8px from its top so
-                               messages scrolling off the top are cut close to the panel's edge) */
+                               messages scrolling off the top are cut close to the panel's edge)
+   The duo layout swaps the left column for two 5:4 cameras with name tags, and a smaller chat:
+     camera  48,48    360x288
+     guest   48,360   360x288
+     chat    72,680   312x328 */
 
 html, body { margin: 0; }
 
@@ -20,6 +24,16 @@ html, body { margin: 0; }
 
 .scene__chat { left: 48px; top: 432px; width: 360px; height: 600px; padding-top: var(--space-2); display: flex; flex-direction: column; }
 .scene__chat-body { flex: 1; min-height: 0; }
+
+/* Duo layout: your camera and the guest's, 5:4, with chat shrunk below them. Each camera has a name tag in its bottom
+   left corner, yours in the deck's primary colour and the guest's in its secondary. */
+.scene__cam--guest, .scene__tag { display: none; }
+.scene[data-layout="duo"] .scene__cam { height: 288px; }
+.scene[data-layout="duo"] .scene__cam--guest { display: block; top: 360px; }
+.scene[data-layout="duo"] .scene__chat { top: 672px; height: 360px; }
+.scene[data-layout="duo"] .scene__tag { display: block; }
+.scene__tag { position: absolute; z-index: 2; left: var(--space-4); bottom: var(--space-4); max-width: calc(100% - 2 * var(--space-4));
+  padding: 2px var(--space-4) 0; line-height: 32px; overflow: hidden; text-overflow: ellipsis; }
 
 /* 4px borders, thicker than the design system's, and the camera ring without its coloured glow. */
 .scene__cam { box-shadow: var(--shadow-soft); }
