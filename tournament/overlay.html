@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Riftbound tournament overlay</title>
+<!-- OBS Browser Source: Local file, 1920×1080. Fully offline: fonts and scripts are all local.
+     Open it in a browser with ?preview to see camera stand-ins and sample data. -->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+<div class="ov" id="ov">
+
+  <!-- Camera stand-ins, shown only with ?preview. In OBS these areas are transparent and the cameras sit underneath. -->
+  <div class="ph ph-board">Overhead camera<br>iPhone, cropped to 1240 × 1080</div>
+  <div class="ph ph-face ph-face-l">Facecam 1:1<br>Logitech C920</div>
+  <div class="ph ph-face ph-face-r">Facecam 1:1<br>Logitech C920</div>
+  <div class="ph ph-chat">Prochat browser source<br>over a navy Color Source</div>
+
+  <!-- Side columns (with a see-through hole for each facecam) and gold board edges -->
+  <div class="side side-l"></div>
+  <div class="side side-r"></div>
+  <div class="gold-v" style="left: 338px"></div>
+  <div class="gold-v" style="left: 1580px"></div>
+
+  <!-- Score track -->
+  <div class="score">
+    <span class="score__num" id="p1Points">0</span>
+    <div class="score__segs score__segs--l" id="p1Segs"></div>
+    <div class="score__goal" id="goal"><div class="score__diamond"><span>8</span></div></div>
+    <div class="score__segs score__segs--r" id="p2Segs"></div>
+    <span class="score__num" id="p2Points">0</span>
+  </div>
+
+  <!-- Player cards -->
+  <div class="card card-l" data-player="0">
+    <header class="card__head">
+      <h2 class="card__legend" data-field="legend"></h2>
+      <p class="card__title" data-field="title"></p>
+    </header>
+    <div class="card__cam"></div>
+    <footer class="card__foot">
+      <h3 class="card__name" data-field="name"></h3>
+      <div class="games" data-field="games"></div>
+    </footer>
+  </div>
+  <div class="card card-r" data-player="1">
+    <header class="card__head">
+      <h2 class="card__legend" data-field="legend"></h2>
+      <p class="card__title" data-field="title"></p>
+    </header>
+    <div class="card__cam"></div>
+    <footer class="card__foot">
+      <h3 class="card__name" data-field="name"></h3>
+      <div class="games" data-field="games"></div>
+    </footer>
+  </div>
+  <!-- Gold ring and the two divider lines with their diamonds, drawn over each card (and over the facecam's edges) -->
+  <div class="card-ring" style="left: 28px"></div>
+  <div class="gold-h" style="left: 28px; top: 161px; width: 288px; height: 2px"></div>
+  <div class="gem" style="left: 166px; top: 157px"></div>
+  <div class="gold-h" style="left: 28px; top: 449px; width: 288px; height: 2px"></div>
+  <div class="gem" style="left: 166px; top: 445px"></div>
+  <div class="card-ring" style="left: 1604px"></div>
+  <div class="gold-h" style="left: 1604px; top: 161px; width: 288px; height: 2px"></div>
+  <div class="gem" style="left: 1742px; top: 157px"></div>
+  <div class="gold-h" style="left: 1604px; top: 449px; width: 288px; height: 2px"></div>
+  <div class="gem" style="left: 1742px; top: 445px"></div>
+
+  <!-- Event details, straight on the side column, bottom left -->
+  <div class="event">
+    <p class="event__store" id="store"></p>
+    <p class="event__set" id="set"></p>
+    <p class="event__name" id="eventName"></p>
+  </div>
+
+  <!-- Round and timer -->
+  <section class="round">
+    <span class="round__label" id="round"></span>
+    <span class="round__clock" id="clock">50:00</span>
+  </section>
+
+  <!-- Bottom right: the chat box. Its inside is a see-through hole (only while chat is on): the Prochat source and a
+       navy Color Source sit under the overlay there. The overlay draws only the gold border. -->
+  <div class="chat" id="chat" hidden></div>
+
+  <!-- Bottom right while chat is off: the card back (cardback.png, recoloured to the overlay's navy and gold), the chat
+       box's size, so a played card (6px bigger all round) covers it completely. If the image is missing, the drawn
+       card back underneath shows instead. -->
+  <div class="cardback" id="cardback" aria-hidden="true">
+    <img class="cardback__img" src="cardback.png" alt="" onerror="this.remove()">
+    <svg viewBox="0 0 280 391" width="280" height="391">
+      <defs>
+        <linearGradient id="cbGold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f3e2b8"/><stop offset="1" stop-color="#c8aa6e"/>
+        </linearGradient>
+        <radialGradient id="cbGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#c8aa6e" stop-opacity="0.22"/><stop offset="1" stop-color="#c8aa6e" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect x="0" y="0" width="280" height="391" fill="#0c1a33"/>
+      <ellipse cx="140" cy="195.5" rx="150" ry="170" fill="url(#cbGlow)"/>
+      <g fill="none" stroke="#c8aa6e" stroke-linejoin="round">
+        <!-- inner frame -->
+        <rect x="13" y="13" width="254" height="365" rx="13" stroke-width="1.5" opacity="0.55"/>
+        <!-- double ring, hidden inside the diamond by its fill -->
+        <circle cx="140" cy="195.5" r="112" stroke-width="1.5" opacity="0.7"/>
+        <circle cx="140" cy="195.5" r="104" stroke-width="1" opacity="0.45"/>
+        <!-- double diamond -->
+        <path d="M140 77.5 L258 195.5 L140 313.5 L22 195.5 Z" fill="#0c1a33" stroke-width="2"/>
+        <path d="M140 93.5 L242 195.5 L140 297.5 L38 195.5 Z" stroke-width="1" opacity="0.6"/>
+        <!-- tick arcs above and below the band -->
+        <path d="M98 142 A62 62 0 0 1 182 142" stroke-width="7" stroke-dasharray="1.4 4.2" opacity="0.75"/>
+        <path d="M98 249 A62 62 0 0 0 182 249" stroke-width="7" stroke-dasharray="1.4 4.2" opacity="0.75"/>
+        <!-- band across the middle, with chevron ends -->
+        <path d="M10 195.5 L40 168.5 H240 L270 195.5 L240 222.5 H40 Z" fill="#0c1a33" stroke-width="2"/>
+        <path d="M26 195.5 L44 179 M26 195.5 L44 212 M254 195.5 L236 179 M254 195.5 L236 212" stroke-width="1.5" opacity="0.7"/>
+        <path d="M70 195.5 H112 M168 195.5 H210" stroke-width="1.5" opacity="0.6"/>
+      </g>
+      <!-- centre gem, as on the overlay's divider lines, plus small gems top and bottom -->
+      <g fill="url(#cbGold)">
+        <rect x="128" y="183.5" width="24" height="24" rx="4" transform="rotate(45 140 195.5)"/>
+        <rect x="134.5" y="41" width="11" height="11" rx="2" transform="rotate(45 140 46.5)"/>
+        <rect x="134.5" y="339" width="11" height="11" rx="2" transform="rotate(45 140 344.5)"/>
+      </g>
+      <g fill="#c8aa6e" opacity="0.8">
+        <rect x="116" y="192.5" width="6" height="6" rx="1" transform="rotate(45 119 195.5)"/>
+        <rect x="158" y="192.5" width="6" height="6" rx="1" transform="rotate(45 161 195.5)"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Played cards fade in here, over the chat box, or on their own when chat is off. -->
+  <div class="played" id="played"></div>
+
+</div>
+<script src="config.example.js"></script>
+<script src="config.js" onerror="void 0"></script>
+<script src="shared.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>

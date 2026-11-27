@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournament control</title>
+<!-- OBS custom browser dock (Docks > Custom Browser Docks), or open it in any browser on the same computer.
+     It owns the match state and sends it to the overlay through OBS's WebSocket server. -->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="control.css">
+</head>
+<body>
+<main class="cp">
+
+  <p class="status" id="status" data-s="connecting"><span class="status__dot"></span><span id="statusText">Connecting to OBS…</span></p>
+
+  <section class="box">
+    <div class="score">
+      <div class="score__side" data-player="0">
+        <p class="eyebrow" data-field="who">Left</p>
+        <div class="stepper">
+          <button type="button" data-act="points" data-delta="-1" aria-label="Left player minus one point">−</button>
+          <span class="stepper__num" data-field="points">0</span>
+          <button type="button" data-act="points" data-delta="1" aria-label="Left player plus one point">+</button>
+        </div>
+        <button type="button" class="btn btn--win" data-act="won-game">Won game</button>
+      </div>
+      <div class="score__side" data-player="1">
+        <p class="eyebrow" data-field="who">Right</p>
+        <div class="stepper">
+          <button type="button" data-act="points" data-delta="-1" aria-label="Right player minus one point">−</button>
+          <span class="stepper__num" data-field="points">0</span>
+          <button type="button" data-act="points" data-delta="1" aria-label="Right player plus one point">+</button>
+        </div>
+        <button type="button" class="btn btn--win" data-act="won-game">Won game</button>
+      </div>
+    </div>
+    <p class="hint" id="gameHint"></p>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Card detector</p>
+    <p class="det" id="det" data-s="off"><span class="det__dot"></span><span id="detText">Not running</span></p>
+    <div class="row flag">
+      <input type="text" id="flagNote" maxlength="200" placeholder="What went wrong? (optional)" autocomplete="off">
+      <button type="button" class="btn btn--flag" id="flagBtn">Flag</button>
+    </div>
+    <p class="hint" id="flagHint">Marks this moment if the detector shows a wrong card, shows one late, or misses one. Its recording is then kept, to check later.</p>
+  </section>
+
+  <section class="box">
+    <label class="field"><span class="eyebrow">Round</span>
+      <input type="text" id="round" list="roundPresets" maxlength="40" autocomplete="off">
+    </label>
+    <datalist id="roundPresets">
+      <option value="Round 1"></option><option value="Round 2"></option><option value="Round 3"></option>
+      <option value="Round 4"></option><option value="Round 5"></option><option value="Round 6"></option>
+      <option value="Top 8"></option><option value="Quarter-finals"></option><option value="Semi-finals"></option>
+      <option value="Final"></option>
+    </datalist>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Round timer</p>
+    <p class="clock" id="clock">50:00</p>
+    <div class="row">
+      <button type="button" class="btn btn--primary" id="timerToggle">Start</button>
+      <button type="button" class="btn" id="timerReset">Reset</button>
+      <label class="mins"><input type="number" id="timerMinutes" min="1" max="180" step="1" value="50"> min</label>
+    </div>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Games</p>
+    <div class="games" id="games"></div>
+  </section>
+
+  <section class="box box--quiet">
+    <button type="button" class="btn btn--wide" id="newMatch">New match</button>
+    <p class="hint">Sets points and games back to 0 and resets the timer. Names, legends and the event stay.</p>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Players</p>
+    <div class="player" data-player="0">
+      <label class="field"><span>Left player</span><input type="text" data-field="name" maxlength="40" autocomplete="off"></label>
+      <label class="field"><span>Legend</span><select data-field="legendPick"></select></label>
+      <div class="custom" data-field="custom" hidden>
+        <label class="field"><span>Legend name</span><input type="text" data-field="legend" maxlength="40" autocomplete="off"></label>
+        <label class="field"><span>Title</span><input type="text" data-field="title" maxlength="60" autocomplete="off"></label>
+      </div>
+    </div>
+    <div class="player" data-player="1">
+      <label class="field"><span>Right player</span><input type="text" data-field="name" maxlength="40" autocomplete="off"></label>
+      <label class="field"><span>Legend</span><select data-field="legendPick"></select></label>
+      <div class="custom" data-field="custom" hidden>
+        <label class="field"><span>Legend name</span><input type="text" data-field="legend" maxlength="40" autocomplete="off"></label>
+        <label class="field"><span>Title</span><input type="text" data-field="title" maxlength="60" autocomplete="off"></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Event</p>
+    <label class="field"><span>Store</span><input type="text" id="evStore" maxlength="60" autocomplete="off"></label>
+    <label class="field"><span>Set</span><input type="text" id="evSet" maxlength="60" autocomplete="off"></label>
+    <label class="field"><span>Tournament</span><input type="text" id="evName" maxlength="80" autocomplete="off"></label>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Chat</p>
+    <div class="seg" id="chat">
+      <button type="button" data-chat="on">On</button>
+      <button type="button" data-chat="off">Off</button>
+    </div>
+    <p class="hint">Shows the chat box bottom right, with the Prochat source under the overlay. Played cards fade in there either way.</p>
+  </section>
+
+</main>
+<script src="config.example.js"></script>
+<script src="config.js" onerror="void 0"></script>
+<script src="legends.js"></script>
+<script src="shared.js"></script>
+<script src="control.js"></script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duo scene draft</title>
+<!-- Throwaway draft for a duo version of the game scene: two cameras of the same size stacked in the left column, each
+     with a name tag, and chat shrunk below them. The game, bar and backdrop are game-scene's, unchanged.
+     Serve the repo root, open /preview/duo-draft.html. Settings are kept in the URL. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; font: 13px/1.3 system-ui, sans-serif; color: #ddd; }
+  #controls { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; background: #111; border-bottom: 1px solid #333; }
+  #controls label { display: inline-flex; gap: 5px; align-items: center; }
+  #controls select, #controls input { font: inherit; background: #222; color: #eee; border: 1px solid #444; border-radius: 4px; padding: 3px 6px; }
+  #controls input { width: 110px; }
+  #info { color: #999; }
+  #stage { position: absolute; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  #scene { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; }
+</style>
+</head>
+<body>
+<div id="controls">
+  <label>Layout <select id="layout"></select></label>
+  <label>Name tags <select id="pos">
+    <option value="inside">Inside, bottom left</option>
+    <option value="edge">On the bottom edge</option>
+  </select></label>
+  <select id="style">
+    <option value="solid">Solid, deck colours</option>
+    <option value="dark">Dark, deck-colour dot</option>
+  </select>
+  <select id="size">
+    <option value="20">20px</option>
+    <option value="26">26px</option>
+  </select>
+  <label>Names <input id="host"> <input id="guest"></label>
+  <label>Deck <select id="primary"></select> / <select id="secondary"></select></label>
+  <span id="info"></span>
+</div>
+<div id="stage"><iframe id="scene"></iframe></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const domains = ['fury', 'body', 'order', 'calm', 'mind', 'chaos'];
+
+// Camera height per layout. Both cameras are 360 wide, 24px apart; chat takes the rest of the column, down to y 1032.
+const LAYOUTS = {
+  square: { label: 'Squares (360×360)', cam: 360 },
+  '5:4': { label: '5:4 (360×288)', cam: 288 },
+  '4:3': { label: '4:3 (360×270)', cam: 270 },
+  aligned: { label: 'Lined up with game and bar (360×393)', cam: 393 },
+};
+$('layout').innerHTML = Object.entries(LAYOUTS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+for (const id of ['primary', 'secondary']) $(id).innerHTML = domains.map((d) => `<option value="${d}">${d[0].toUpperCase() + d.slice(1)}</option>`).join('');
+
+const defaults = { layout: '5:4', pos: 'inside', style: 'solid', size: '20', host: 'Host', guest: 'Guest', primary: 'calm', secondary: 'order' };
+const q = new URLSearchParams(location.search);
+const state = Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, q.get(k) || v]));
+for (const id of Object.keys(defaults)) $(id).value = state[id];
+const saveState = () => history.replaceState(null, '', '?' + new URLSearchParams(state));
+
+const TAG_CSS = `
+  .tag { position: absolute; z-index: 2; padding: 2px 16px 0; }
+  .tag--dark { padding-left: 12px; background: var(--glass-strong); color: var(--ink); box-shadow: inset 0 0 0 1px var(--tone-glow), var(--shadow-soft); }
+  .tag--s26 { height: 44px; font-size: 26px; line-height: 28px; padding-right: 20px; padding-left: 20px; }
+  .tag--dark.tag--s26 { padding-left: 16px; }
+  .tag--inside { left: 16px; bottom: 16px; }
+  .tag--edge { left: 50%; bottom: 0; transform: translate(-50%, 50%); }`;
+
+const CHAT_FALLBACK_CSS = `
+  body { margin: 0; font: 500 20px/28px Figtree, sans-serif; color: #fff; }
+  #main-chat-messages-container { display: flex; flex-direction: column; }
+  .message-block { padding: 4px 0; }
+  .platform-icon { width: 20px; height: 20px; vertical-align: -3px; margin-right: 6px; }
+  .chatter-name { font-weight: 700; color: var(--chatter-name-color); margin-right: 6px; }
+  .chatter-name::after { content: ":"; }`;
+
+function boxes(layout) {
+  const h = LAYOUTS[layout].cam;
+  const cam2y = 48 + h + 24;
+  const chaty = cam2y + h + 24;
+  return {
+    cam1: { x: 48, y: 48, w: 360, h },
+    cam2: { x: 48, y: cam2y, w: 360, h },
+    chat: { x: 48, y: chaty, w: 360, h: 1032 - chaty },
+    prochat: { x: 72, y: chaty + 8, w: 312, h: 1032 - chaty - 32 }, // as in game-scene: 8px from the panel's top, 24px from its other sides
+  };
+}
+
+// ---- The scene underneath: the game-scene preview with the sample game screenshot. A second camera frame (and a
+// second camera stand-in under it) is added, and the camera, chat panel and ProChat stand-in are moved per layout.
+let docs = null;
+function apply() {
+  if (!docs) return;
+  const b = boxes(state.layout);
+  const place = (el, r) => Object.assign(el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  place(docs.camera, b.cam1); place(docs.guestCamera, b.cam2); place(docs.prochat, b.prochat);
+  place(docs.cam, b.cam1); place(docs.cam2, b.cam2); place(docs.chat, b.chat);
+  for (const [frame, name, tone] of [[docs.cam, state.host, 'primary'], [docs.cam2, state.guest, 'secondary']]) {
+    const tag = frame.querySelector('.tag') || frame.appendChild(frame.ownerDocument.createElement('span'));
+    tag.className = `tag tag--${state.pos} tag--${state.style} tag--s${state.size} rb-badge rb-tone-${tone}${state.style === 'solid' ? ' rb-badge--solid' : ''}`;
+    tag.textContent = name;
+    if (state.style === 'dark') tag.prepend(Object.assign(frame.ownerDocument.createElement('i'), { className: 'rb-badge__dot' }));
+  }
+  docs.win.cutHoles();
+  $('info').textContent = `Cameras 360×${b.cam1.h}, chat panel 360×${b.chat.h}`;
+}
+
+$('scene').addEventListener('load', () => {
+  const doc = $('scene').contentDocument;
+  const setup = () => {
+    const camera = doc.querySelector('.src--camera');
+    const prochat = doc.querySelector('.src--chat');
+    const frame = doc.getElementById('widget');
+    const wdoc = frame && frame.contentDocument;
+    const win = frame && frame.contentWindow;
+    const backdrop = wdoc && wdoc.getElementById('backdrop');
+    const chatDoc = prochat && prochat.contentDocument;
+    if (!camera || !chatDoc || chatDoc.readyState !== 'complete' || !backdrop || !backdrop.style.maskImage || typeof win.cutHoles !== 'function') return setTimeout(setup, 50);
+    // Rough stand-in for ProChat's own stylesheet, in case the browser can't load it from prochat.gg.
+    chatDoc.head.append(Object.assign(chatDoc.createElement('style'), { textContent: CHAT_FALLBACK_CSS }));
+    camera.innerHTML = '';
+    const guestCamera = camera.cloneNode();
+    guestCamera.style.filter = 'hue-rotate(150deg) saturate(1.2)';
+    camera.after(guestCamera);
+    const cam = wdoc.querySelector('.scene__cam');
+    const cam2 = cam.cloneNode();
+    cam.after(cam2);
+    wdoc.head.append(Object.assign(wdoc.createElement('style'), { textContent: TAG_CSS }));
+    docs = { camera, guestCamera, prochat, cam, cam2, chat: wdoc.querySelector('.scene__chat'), win };
+    apply();
+  };
+  setup();
+});
+
+function loadScene() {
+  saveState();
+  docs = null;
+  $('scene').src = `./?w=game-scene&gameshot=game-sample.webp&primary=${state.primary}&secondary=${state.secondary}`;
+}
+for (const id of ['layout', 'pos', 'style', 'size']) $(id).addEventListener('change', (ev) => { state[id] = ev.target.value; saveState(); apply(); });
+for (const id of ['host', 'guest']) $(id).addEventListener('input', (ev) => { state[id] = ev.target.value; saveState(); apply(); });
+for (const id of ['primary', 'secondary']) $(id).addEventListener('change', (ev) => { state[id] = ev.target.value; loadScene(); });
+
+const fit = () => {
+  const top = $('controls').offsetHeight;
+  Object.assign($('stage').style, { top: `${top}px`, transform: `scale(${Math.min(innerWidth / 1920, (innerHeight - top) / 1080)})` });
+};
+addEventListener('resize', fit);
+new ResizeObserver(fit).observe($('controls'));
+loadScene();
+</script>
+</body>
+</html>

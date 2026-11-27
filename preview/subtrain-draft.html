@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sub train draft</title>
+<!-- Throwaway draft for the sub train tracker, which takes the ticker's place in the game scene's bar while a train runs.
+     Each sub (a gift bomb counts every sub) adds to the train and refills its timer; every 5 subs is a new level; it
+     shows from the 2nd sub and ends when the timer runs out. The track fills toward the next level, from the deck's
+     primary colour to its secondary. As the levels climb the train picks up speed (full at level 5): the engine puffs
+     steam and rattles faster, and speed lines stream past behind the bar.
+     Serve the repo root, open /preview/subtrain-draft.html. Settings are kept in the URL. -->
+<link rel="stylesheet" href="../riftbound-overlays.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; font: 13px/1.3 system-ui, sans-serif; color: #ddd; }
+  /* Above the stage, so a wrapped row of controls can never end up under the scene's iframe. */
+  #controls { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; background: #111; border-bottom: 1px solid #333; }
+  #controls label { display: inline-flex; gap: 5px; align-items: center; }
+  #controls select, #controls button { font: inherit; background: #222; color: #eee; border: 1px solid #444; border-radius: 4px; padding: 3px 6px; }
+  #controls button { cursor: pointer; }
+  #stage { position: absolute; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  #scene { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; }
+  #overlay { position: absolute; inset: 0; pointer-events: none; color: var(--ink); font-family: var(--font-text); }
+  #overlay canvas { position: absolute; inset: 0; }
+
+  .train { --hype: 0; position: absolute; top: 882px; height: 150px; box-sizing: border-box; display: flex; align-items: center; gap: 24px;
+    animation: train-in 420ms cubic-bezier(.2, .8, .2, 1) both; }
+  .train[hidden] { display: none; }
+  .train.is-leaving { animation: train-out 500ms ease-in both; }
+  @keyframes train-in { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes train-out { to { opacity: 0; transform: translateY(10px); } }
+
+  .train__count { flex: none; font: 400 76px/76px var(--font-display); color: var(--primary-300); text-shadow: 0 0 24px var(--primary-glow); font-variant-numeric: tabular-nums; transform-origin: 50% 60%; }
+  .train__count small { font-size: .55em; margin-right: .05em; }
+  .train__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .train__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .train__label { font: 400 20px/22px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--primary-300); }
+  .train__level { flex: none; padding: 3px 10px 1px; border-radius: 999px; background: var(--primary-wash); color: var(--primary-100); font: 400 20px/22px var(--font-display); letter-spacing: .08em; }
+  .train__latest { font: 600 18px/24px var(--font-text); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .train__time { font: 600 18px/24px var(--font-text); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+  /* Level track: fills toward the next level. The gradient spans the whole track and the fill uncovers it,
+     so the leading edge turns from primary to secondary as the level nears. Dividers mark each sub; the
+     engine rides the leading edge in front of them, rattling faster as the hype climbs. */
+  .train__track { position: relative; height: 14px; margin-top: 4px; border-radius: 999px; background: var(--night-800); box-shadow: inset 0 0 0 1px var(--line); }
+  .train__progress { --glow: transparent; position: absolute; left: 0; top: 0; bottom: 0; width: 0; overflow: hidden; border-radius: inherit; box-shadow: 0 0 16px var(--glow);
+    transition: width 600ms cubic-bezier(.2, .8, .2, 1), box-shadow 600ms; }
+  .train__grad { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--primary-500), var(--secondary-500)); }
+  .train__ticks { position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), var(--night-950) calc(20% - 2px) 20%); }
+  .train__loco { position: absolute; z-index: 1; top: 50%; left: 0; font-size: 30px; line-height: 1; transform: translate(-50%, -62%) scaleX(-1);
+    transition: left 600ms cubic-bezier(.2, .8, .2, 1); animation: rattle calc(.8s - var(--hype) * .6s) ease-in-out infinite; }
+  @keyframes rattle { 25% { transform: translate(-50%, -70%) scaleX(-1) rotate(4deg); } 75% { transform: translate(-50%, -58%) scaleX(-1) rotate(-3deg); } }
+  .no-anim, .no-anim ~ .train__loco { transition: none !important; }
+
+  /* Timer: a thin line under the track that drains, blinking for the last 10 seconds. */
+  .train__timer { position: relative; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+  .train__timer i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--ink-muted); }
+  .is-low .train__timer i, .is-low .train__time { animation: low 700ms ease-in-out infinite alternate; }
+  @keyframes low { to { opacity: .3; } }
+  .is-over .train__timer, .is-over .train__time, .is-over .train__loco { opacity: 0; transition: opacity 300ms; }
+
+  .is-punch { animation: punch 520ms cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes punch { from { transform: scale(1.6) rotate(-5deg); } }
+  .is-levelup .train__level { animation: level-flash 900ms ease-out; }
+  @keyframes level-flash { 0%, 40% { background: var(--secondary-300); color: var(--night-950); box-shadow: 0 0 24px var(--secondary-glow); } }
+</style>
+</head>
+<body>
+<div id="controls">
+  <label>Jump to <select id="jump">
+    <option value="">level…</option>
+    <option value="1">Level 1</option>
+    <option value="2">Level 2</option>
+    <option value="3">Level 3</option>
+    <option value="4">Level 4</option>
+    <option value="5">Level 5</option>
+    <option value="6">Level 6</option>
+  </select></label>
+  <label>Timer <select id="timer">
+    <option value="0">Hold (no countdown)</option>
+    <option value="15">15s</option>
+    <option value="60">1 min</option>
+    <option value="120">2 min</option>
+    <option value="300">5 min</option>
+  </select></label>
+  <label>Deck <select id="primary"></select> / <select id="secondary"></select></label>
+  <button id="add1">Add sub</button>
+  <button id="add5">Add 5 gift subs</button>
+  <button id="end">End train</button>
+  <button id="reset">Start over</button>
+</div>
+<div id="stage">
+  <iframe id="scene"></iframe>
+  <div id="overlay">
+    <canvas id="fx-back" width="1920" height="1080"></canvas>
+    <div id="train" class="train" hidden>
+      <div class="train__count"><small>×</small><span class="train__n"></span></div>
+      <div class="train__main">
+        <div class="train__row"><span class="train__label">Sub train</span><span class="train__level"></span></div>
+        <div class="train__track"><div class="train__progress"><i class="train__grad"></i></div><i class="train__ticks"></i><span class="train__loco">🚂</span></div>
+        <div class="train__timer"><i></i></div>
+        <div class="train__row"><span class="train__latest"></span><span class="train__time"></span></div>
+      </div>
+    </div>
+    <canvas id="fx" width="1920" height="1080"></canvas>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const domains = ['fury', 'body', 'order', 'calm', 'mind', 'chaos'];
+const NAMES = ['DeckTechDan', 'runeweaver_ana', 'mulligan_enjoyer', 'Priya K', 'BattlefieldHeld', 'Mo Teixeira', 'poro_snax', 'RuneRunner'];
+const LEVEL_EVERY = 5;
+const PEAK_LEVEL = 5; // full speed from this level up
+const SHOW_FROM = 2;
+const END_HOLD = 5; // seconds the "Train over" state stays up
+const LOW = 10; // seconds left when the timer starts blinking
+
+const defaults = { timer: '0', primary: 'calm', secondary: 'order' };
+const q = new URLSearchParams(location.search);
+const state = Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, q.get(k) || v]));
+for (const id of ['primary', 'secondary']) $(id).innerHTML = domains.map((d) => `<option value="${d}">${d[0].toUpperCase() + d.slice(1)}</option>`).join('');
+for (const id of Object.keys(defaults)) $(id).value = state[id];
+
+const now = () => performance.now() / 1000;
+const train = { count: 3, latest: 'mulligan_enjoyer', length: Number(state.timer), ends: 0, over: false, hideAt: 0 };
+const refill = () => { train.ends = train.length ? now() + train.length : Infinity; };
+refill();
+const level = (n) => Math.floor(n / LEVEL_EVERY) + 1;
+const hype = () => Math.min(level(train.count) - 1, PEAK_LEVEL - 1) / (PEAK_LEVEL - 1); // 0 at level 1, 1 at the peak
+const fmt = (s) => (s === Infinity ? 'Hold' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
+const el = $('train');
+const part = (sel) => el.querySelector(sel);
+
+// ---- The scene underneath: the game-scene widget with the sample game screenshot as the game. The train sits where
+// the ticker's text is, and a style added to the widget hides the ticker while it shows (the real widget would pause it).
+let widgetDoc = null;
+$('scene').addEventListener('load', () => {
+  const doc = $('scene').contentDocument;
+  const fill = () => {
+    const game = doc.querySelector('.src--game');
+    const widget = doc.getElementById('widget');
+    const ticker = widget && widget.contentDocument && widget.contentDocument.getElementById('ticker');
+    if (!game || !ticker || !ticker.offsetWidth) return setTimeout(fill, 50);
+    game.innerHTML = '';
+    game.style.background = 'url(game-sample.webp) center / 100% 100%';
+    widgetDoc = widget.contentDocument;
+    const style = widgetDoc.createElement('style');
+    style.textContent = '.train-on #ticker-item { visibility: hidden !important; }';
+    widgetDoc.head.append(style);
+    const r = ticker.getBoundingClientRect();
+    Object.assign(el.style, { left: `${r.left + 24}px`, width: `${r.width - 24}px` }); // after the section's hairline divider
+    colours = deck();
+    setProgress(false);
+  };
+  fill();
+});
+
+// ---- Deck colours, and a primary-to-secondary mix for the track's glow.
+function deck() {
+  const cs = getComputedStyle($('overlay'));
+  const col = (v) => cs.getPropertyValue(v).trim();
+  return { p3: col('--primary-300'), p5: col('--primary-500'), s3: col('--secondary-300'), s5: col('--secondary-500') };
+}
+let colours = deck();
+const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.replace('#', '').slice(i, i + 2), 16));
+const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(', ')})`; };
+
+// ---- Particles on two canvases: behind the train (speed lines) and in front (sparks, steam).
+const ctxs = { back: $('fx-back').getContext('2d'), front: $('fx').getContext('2d') };
+const fx = { parts: [] };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const add = (p) => fx.parts.push({ age: 0, drag: 1, g: 0, vx: 0, vy: 0, layer: 'front', ...p });
+const DRAW = {
+  spark(x, p, k) {
+    x.globalAlpha = 1 - k; x.strokeStyle = p.color; x.lineCap = 'round'; x.lineWidth = p.w;
+    x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * p.tail, p.y - p.vy * p.tail); x.stroke();
+  },
+  ring(x, p, k) {
+    const e = 1 - (1 - k) ** 3;
+    x.globalAlpha = (1 - k) * .9; x.strokeStyle = p.color; x.lineWidth = Math.max(1, p.w * (1 - k));
+    x.beginPath(); x.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * e, 0, Math.PI * 2); x.stroke();
+  },
+  flash(x, p, k) {
+    const r = p.r * (.4 + .6 * (1 - (1 - k) ** 2));
+    x.globalAlpha = (1 - k) ** 2;
+    const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); g.addColorStop(0, '#ffffff'); g.addColorStop(.25, p.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill();
+  },
+  puff(x, p, k) {
+    const r = p.size * (.4 + k);
+    x.globalAlpha = (1 - k) * .3;
+    const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); g.addColorStop(0, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill();
+  },
+  line(x, p, k) {
+    x.save(); x.beginPath(); x.rect(p.clip.x, p.clip.y, p.clip.w, p.clip.h); x.clip();
+    x.globalAlpha = p.alpha * Math.min(1, (1 - k) * 4); x.strokeStyle = p.color; x.lineWidth = p.w; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x + p.len, p.y); x.stroke(); x.restore();
+  },
+};
+function sparks(o, n, cols, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), v = rnd(...speed);
+    add({ kind: 'spark', x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: .92, g: 300, life: rnd(.4, .9), w: rnd(2, 4), tail: .06, color: pick(cols) });
+  }
+}
+// An element's box in stage pixels.
+function boxOf(node) {
+  const s = $('stage').getBoundingClientRect(), r = node.getBoundingClientRect(), k = s.width / 1920;
+  return { x: (r.left - s.left) / k, y: (r.top - s.top) / k, w: r.width / k, h: r.height / k };
+}
+const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+
+function burst(n, levelUp) {
+  if (el.hidden) return;
+  const c = colours;
+  const o = centre(boxOf(part('.train__count')));
+  sparks(o, levelUp ? 50 : 14 + n * 4, [c.p3, c.p5, c.s3, '#ffffff'], levelUp ? [500, 1300] : [300, 800]);
+  if (n > 1 || levelUp) add({ kind: 'flash', x: o.x, y: o.y, r: levelUp ? 200 : 130, color: c.p3, life: .45 });
+  if (levelUp) {
+    // The level-up also bursts from the end of the track, where the train just arrived.
+    const t = boxOf(part('.train__track')), e = { x: t.x + t.w, y: t.y + t.h / 2 };
+    add({ kind: 'flash', x: e.x, y: e.y, r: 160, color: c.s3, life: .5 });
+    add({ kind: 'ring', x: e.x, y: e.y, r0: 10, r1: 160, life: .8, w: 5, color: c.s3 });
+    sparks(e, 40, [c.s3, c.s5, '#ffffff'], [400, 1100]);
+  }
+}
+
+// ---- Full steam, every frame while a train is live: steam puffs from the engine (an occasional puff at level 1, a
+// steady stream at the peak) and, from level 2, speed lines streaming past behind the bar. Rates are per second.
+const acc = { line: 0, puff: 0 };
+function every(key, rate, dt, fn) { acc[key] += rate * dt; while (acc[key] >= 1) { acc[key]--; fn(); } }
+function emit(dt) {
+  if (el.hidden || train.over) return;
+  const h = hype(), c = colours;
+  const b = boxOf(el), clip = { x: b.x, y: b.y + 8, w: b.w, h: b.h - 16 };
+  if (h > 0) every('line', h * 50, dt, () => {
+    const speed = rnd(900, 2000) * (.6 + h), len = rnd(60, 220);
+    add({ kind: 'line', layer: 'back', x: clip.x + clip.w + rnd(0, 80), y: rnd(clip.y, clip.y + clip.h), vx: -speed, life: (clip.w + len + 100) / speed, len,
+      alpha: rnd(.12, .3) * (.6 + h * .6), w: rnd(1, 2.5), color: pick([c.p3, c.s3, '#ffffff']), clip });
+  });
+  const loco = centre(boxOf(part('.train__loco')));
+  every('puff', 1 / (1.4 - h * 1.2), dt, () => add({ kind: 'puff', x: loco.x - 6, y: loco.y - 14, vx: -rnd(30, 80) * (1 + h * 3), vy: -rnd(20, 50), drag: .98, life: 1.2, size: rnd(14, 26) }));
+}
+
+// ---- Level track. On a level-up it runs to the end, then starts the next level from empty.
+let progressTimer;
+function setTrack(frac) {
+  const prog = part('.train__progress');
+  prog.style.width = `${frac * 100}%`;
+  part('.train__loco').style.left = `${frac * 100}%`;
+  prog.style.setProperty('--glow', frac > 0 ? mix(colours.p5, colours.s5, frac) : 'transparent');
+}
+function setProgress(levelUp) {
+  const frac = (train.count % LEVEL_EVERY) / LEVEL_EVERY;
+  clearTimeout(progressTimer);
+  if (!levelUp) return setTrack(frac);
+  setTrack(1);
+  progressTimer = setTimeout(() => {
+    const prog = part('.train__progress');
+    prog.classList.add('no-anim');
+    setTrack(0);
+    void prog.offsetWidth;
+    prog.classList.remove('no-anim');
+    setTrack(frac);
+  }, 700);
+}
+
+function setText(sel, text) { const n = part(sel); if (n.textContent !== text) n.textContent = text; }
+
+function tick() {
+  const t = now();
+  if (!train.over && train.count >= SHOW_FROM && t >= train.ends) { train.over = true; train.hideAt = t + END_HOLD; el.classList.add('is-over'); }
+  const visible = train.count >= SHOW_FROM && !(train.over && t >= train.hideAt + .5);
+  if (train.over && t >= train.hideAt && visible) el.classList.add('is-leaving');
+  if (el.hidden === visible) { el.hidden = !visible; if (visible) el.classList.remove('is-leaving'); }
+  if (widgetDoc) widgetDoc.body.classList.toggle('train-on', visible);
+  if (!visible) return;
+
+  const h = String(train.over ? 0 : hype());
+  if (el.style.getPropertyValue('--hype') !== h) el.style.setProperty('--hype', h);
+  // The gradient spans the whole track, which narrows as the count gets more digits.
+  const trackWidth = `${part('.train__track').clientWidth}px`;
+  if (part('.train__grad').style.width !== trackWidth) part('.train__grad').style.width = trackWidth;
+  const left = Math.max(0, train.ends - t);
+  el.classList.toggle('is-low', !train.over && left <= LOW);
+  setText('.train__n', String(train.count));
+  setText('.train__level', `Level ${level(train.count)}`);
+  setText('.train__label', train.over ? 'Train over' : 'Sub train');
+  setText('.train__latest', train.over ? `${train.count} subs` : train.latest);
+  setText('.train__time', fmt(left));
+  part('.train__timer i').style.width = `${(train.over ? 0 : left === Infinity ? 1 : left / train.length) * 100}%`;
+}
+
+// The loop asks for its next frame first, so nothing in a frame can stop it.
+let last = performance.now();
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (t - last) / 1000);
+  last = t;
+  for (const x of Object.values(ctxs)) { x.globalAlpha = 1; x.clearRect(0, 0, 1920, 1080); x.globalCompositeOperation = 'lighter'; }
+  tick();
+  emit(dt);
+  fx.parts = fx.parts.filter((p) => (p.age += dt) < p.life);
+  for (const p of fx.parts) {
+    const d = p.drag ** (dt * 60);
+    p.vx *= d; p.vy *= d; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    DRAW[p.kind](ctxs[p.layer], p, p.age / p.life);
+  }
+}
+requestAnimationFrame(frame);
+setInterval(tick, 250); // keeps the timer honest while the page is in the background, where frames pause
+
+function addSubs(n) {
+  if (train.over) Object.assign(train, { count: 0, over: false });
+  const before = train.count;
+  Object.assign(train, { count: before + n, latest: pick(NAMES) });
+  refill();
+  el.classList.remove('is-over', 'is-leaving', 'is-levelup');
+  const wasHidden = el.hidden;
+  tick();
+  const levelUp = before >= SHOW_FROM && level(train.count) > level(before);
+  setProgress(levelUp && !wasHidden);
+  const count = part('.train__count');
+  count.classList.remove('is-punch'); void count.offsetWidth; count.classList.add('is-punch');
+  if (levelUp) { void el.offsetWidth; el.classList.add('is-levelup'); }
+  burst(n, levelUp);
+}
+// Lands a train 2 subs into the chosen level, with that level's arrival.
+function jumpTo(lv) {
+  Object.assign(train, { over: false, count: lv === 1 ? 0 : (lv - 1) * LEVEL_EVERY - 1 });
+  addSubs(lv === 1 ? 2 : 3);
+}
+
+const saveState = () => history.replaceState(null, '', '?' + new URLSearchParams(state));
+$('jump').addEventListener('change', (ev) => { if (ev.target.value) jumpTo(Number(ev.target.value)); ev.target.value = ''; });
+$('timer').addEventListener('change', (ev) => { state.timer = ev.target.value; saveState(); train.length = Number(state.timer); if (!train.over) refill(); });
+for (const id of ['primary', 'secondary']) $(id).addEventListener('change', (ev) => { state[id] = ev.target.value; loadScene(); });
+$('add1').addEventListener('click', () => addSubs(1));
+$('add5').addEventListener('click', () => addSubs(5));
+$('end').addEventListener('click', () => { if (!train.over) train.ends = now(); });
+$('reset').addEventListener('click', () => { Object.assign(train, { count: 0, over: false }); el.classList.remove('is-over', 'is-leaving'); setProgress(false); });
+
+function loadScene() {
+  saveState();
+  Object.assign($('overlay').dataset, { primary: state.primary, secondary: state.secondary });
+  colours = deck();
+  widgetDoc = null;
+  $('scene').src = `./?w=game-scene&primary=${state.primary}&secondary=${state.secondary}`;
+}
+const fit = () => {
+  const top = $('controls').offsetHeight;
+  Object.assign($('stage').style, { top: `${top}px`, transform: `scale(${Math.min(innerWidth / 1920, (innerHeight - top) / 1080)})` });
+};
+addEventListener('resize', fit);
+new ResizeObserver(fit).observe($('controls'));
+loadScene();
+</script>
+</body>
+</html>

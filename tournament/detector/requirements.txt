@@ -1,0 +1,4 @@
+# Installed into detector/.venv by setup.bat. All run on the CPU; no GPU or CUDA needed.
+opencv-python>=4.10,<6
+numpy>=1.26
+websocket-client>=1.7

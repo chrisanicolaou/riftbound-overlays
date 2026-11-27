@@ -1,0 +1,7 @@
+[
+  { "name": "Overhead camera", "kind": "camera", "layer": "below", "x": 340, "y": 0, "width": 1240, "height": 1080 },
+  { "name": "Facecam left", "kind": "camera", "layer": "below", "x": 28, "y": 162, "width": 288, "height": 288 },
+  { "name": "Facecam right", "kind": "camera", "layer": "below", "x": 1604, "y": 162, "width": 288, "height": 288 },
+  { "name": "Chat background", "kind": "color", "color": "#0c1a33", "layer": "below", "x": 1608, "y": 641, "width": 280, "height": 391 },
+  { "name": "Prochat overlay", "kind": "chat", "layer": "below", "x": 1628, "y": 661, "width": 240, "height": 351 }
+]

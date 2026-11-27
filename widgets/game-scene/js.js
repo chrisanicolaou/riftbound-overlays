@@ -6,7 +6,7 @@
 //   !vs Renekton                      current opponent (!vs alone clears it)
 //   !colors red blue                  the deck's colours, here and in the alerts widget (alone: back to the settings)
 //   !title Kai'Sa                     the bar title (alone: back to the setting)
-//   !guest willwin                    the guest camera's name tag, duo layout (alone: back to the setting)
+//   !guest Guest                      the guest camera's name tag, duo layout (alone: back to the setting)
 // The record and opponent are saved in the StreamElements store, so they survive reloads.
 // They start fresh once nothing has changed for `resetHours`. Colours, title and guest name are saved too, and stay until
 // the next command.

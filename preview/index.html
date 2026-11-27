@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Widget preview</title>
+<!-- Local stand-in for StreamElements + OBS. Serve the repo root over HTTP, then open
+       /preview/?w=<widget folder>&primary=calm&secondary=order&<any field>=<value>
+     It loads widgets/<w>/{html.html,css.css,js.js,fields.json}, swaps {{field}} for values the way
+     StreamElements does, fires onWidgetLoad, and places stand-ins for the OBS sources in obs-sources.json
+     ("below" = under the browser source, "above" = over it). The jsDelivr stylesheet is swapped for the local one.
+     From the console: sendEvent("follower-latest", { name: "someone" }) fires onEventReceived, and
+     sendChat("!win") sends a chat message from the broadcaster (sendChat("!win", "viewer") from a viewer).
+     SE_API.store is faked with localStorage. Add &session=empty to start with no latest follower/sub/raid, and
+     &gameshot=game-sample.webp to show a game screenshot (a path relative to preview/) in the game capture stand-in.
+     A source with "when": { "<field>": "<value>" } is only placed while those fields have those values. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; font-family: system-ui, sans-serif; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: #000; }
+  #stage > * { position: absolute; }
+  #widget { left: 0; top: 0; width: 1920px; height: 1080px; border: 0; background: transparent; }
+  .src { box-sizing: border-box; display: grid; place-items: center; overflow: hidden; color: #fff; font: 600 28px/1.2 system-ui, sans-serif; text-align: center; }
+  .src--camera { background: radial-gradient(circle at 50% 42%, #f2c9a5 0 16%, transparent 16.5%), radial-gradient(ellipse at 50% 100%, #2f6f8f 0 38%, transparent 38.5%), linear-gradient(160deg, #6e8fa8, #2d3e52); }
+  .src--game { background: repeating-linear-gradient(0deg, transparent 0 89px, #ffffff14 89px 90px), repeating-linear-gradient(90deg, transparent 0 159px, #ffffff14 159px 160px), linear-gradient(135deg, #1e4f8a, #12305a 60%, #0d2344); }
+  .src--chat { border: 0; background: transparent; }
+  .src span { padding: 8px 16px; border-radius: 8px; background: #0008; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const name = q.get('w') || 'game-scene';
+const base = new URL(`../widgets/${name}/`, location.href);
+const read = (f) => fetch(new URL(f, base), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''));
+const [html, css, js, fieldsJson, sourcesJson] = await Promise.all(
+  ['html.html', 'css.css', 'js.js', 'fields.json', 'obs-sources.json'].map(read));
+
+const fieldData = {};
+for (const [key, def] of Object.entries(JSON.parse(fieldsJson || '{}'))) {
+  const raw = q.has(key) ? q.get(key) : def.value;
+  fieldData[key] = def.type === 'number' ? Number(raw) : def.type === 'checkbox' ? raw === true || raw === 'true' : raw;
+}
+const session = q.get('session') === 'empty' ? {} : {
+  'follower-latest': { name: 'runeweaver_ana' },
+  'subscriber-latest': { name: 'DeckTechDan', amount: 3 },
+  'raid-latest': { name: 'BattlefieldHeld', amount: 12 },
+};
+const fakeApi = `window.SE_API = { store: {
+  get: async (key) => JSON.parse(parent.localStorage.getItem('se-store:' + key) || 'null'),
+  set: async (key, value) => parent.localStorage.setItem('se-store:' + key, JSON.stringify(value)),
+} };`;
+const fill = (s) => s.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, key) => (key in fieldData ? fieldData[key] : m));
+const localSheet = new URL(`../riftbound-overlays.css?v=${Date.now()}`, location.href).href; // cache-busted, like the widget files
+const widgetCss = fill(css).replace(/@import url\("https:\/\/cdn\.jsdelivr\.net\/gh\/chrisanicolaou\/riftbound-overlays@main\/riftbound-overlays\.css"\);/, `@import url("${localSheet}");`);
+
+const stage = document.getElementById('stage');
+const sources = JSON.parse(sourcesJson || '[]').filter((s) => Object.entries(s.when || {}).every(([k, v]) => String(fieldData[k]) === v));
+const addSource = (s) => {
+  const el = document.createElement(s.kind === 'chat' ? 'iframe' : 'div');
+  el.className = `src src--${s.kind}`;
+  Object.assign(el.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.width}px`, height: `${s.height}px` });
+  if (s.kind === 'chat') el.src = new URL('prochat-mock.html', location.href).href;
+  else if (s.kind === 'game' && q.get('gameshot')) el.style.background = `url("${new URL(q.get('gameshot'), location.href).href}") center / 100% 100%`;
+  else el.innerHTML = `<span>${s.name}<br>${s.width}x${s.height}</span>`;
+  stage.append(el);
+};
+sources.filter((s) => s.layer === 'below').forEach(addSource);
+
+const frame = document.createElement('iframe');
+frame.id = 'widget';
+frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>${widgetCss}</style></head><body>${fill(html)}` +
+  `<script>${fakeApi}<\/script><script>${js}<\/script>` +
+  `<script>document.fonts.ready.then(() => window.dispatchEvent(new CustomEvent('onWidgetLoad', { detail: { fieldData: ${JSON.stringify(fieldData)}, channel: { username: 'preview' }, session: { data: ${JSON.stringify(session)} } } })));<\/script>` +
+  `</body></html>`;
+stage.append(frame);
+sources.filter((s) => s.layer === 'above').forEach(addSource);
+
+window.sendEvent = (listener, event) => frame.contentWindow.dispatchEvent(
+  new CustomEvent('onEventReceived', { detail: { listener, event } }));
+window.sendChat = (text, role = 'broadcaster') => sendEvent('message', { data: {
+  text, nick: role, displayName: role, msgId: crypto.randomUUID(), tags: {},
+  badges: role === 'viewer' ? [] : [{ type: role, version: '1' }],
+} });
+
+const fit = () => { stage.style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`; };
+addEventListener('resize', fit);
+fit();
+</script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts draft</title>
+<!-- Throwaway draft for the alert strips over the game scene: Rune burst for follows, Poro party for subs and
+     gift subs, Card pull for bits, each with the stream's avatar in a badge. The game stand-in shows a real game
+     screenshot (game-sample.webp). Serve the repo root, open /preview/alerts-draft.html. Settings are kept in the URL. -->
+<link rel="stylesheet" href="../riftbound-overlays.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; font: 13px/1.3 system-ui, sans-serif; color: #ddd; }
+  #controls { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; background: #111; border-bottom: 1px solid #333; }
+  #controls label { display: inline-flex; gap: 5px; align-items: center; }
+  #controls select, #controls input[type=text], #controls button { font: inherit; background: #222; color: #eee; border: 1px solid #444; border-radius: 4px; padding: 3px 6px; }
+  #controls button { cursor: pointer; }
+  #stage { position: absolute; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  #scene { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; }
+  #overlay { position: absolute; inset: 0; pointer-events: none; }
+  #overlay canvas { position: absolute; inset: 0; }
+
+  /* ---- Shared strip: name plus one line, with the badge hanging off the left end. The JS centres it over
+     the opponent's face-down hand, straddling the game's top edge. ---- */
+  .alert { position: absolute; top: 44px; width: max-content; min-width: 300px; max-width: 560px; }
+  .alert[hidden] { display: none; }
+  .alert__card { position: relative; }
+  .alert__face { position: relative; box-sizing: border-box; padding: 14px 36px 14px 100px; }
+  .alert__badge { position: absolute; z-index: 2; left: -24px; top: 50%; width: 104px; height: 104px; margin-top: -52px; border-radius: 50%; isolation: isolate; }
+  .alert__avatar { width: 100%; height: 100%; overflow: hidden; border-radius: 50%; }
+  .alert__avatar img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.43) translate(-4.4%, 3.5%); }
+  .alert__name { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .alert__line { margin: 2px 0 0; font: 500 18px/24px var(--font-text); }
+  .alert__back, .alert__frame { display: none; }
+
+  .alert.is-leaving { animation: leave-fade 420ms cubic-bezier(.4, 0, 1, 1) both; }
+  @keyframes leave-fade { to { opacity: 0; transform: translateY(-12px) scale(.97); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes fade-in { from { opacity: 0; } }
+
+  /* ---- Rune burst (follows): the design system's dialog with a spinning deck ring, a flash, sparks and a sheen. ---- */
+  .style-rune .alert__face { border-radius: 999px;
+    background: radial-gradient(90% 70% at 0% 0%, var(--primary-wash), transparent 70%), radial-gradient(90% 70% at 100% 100%, var(--secondary-wash), transparent 70%), var(--glass-strong);
+    box-shadow: var(--shadow-lift), -24px -16px 64px -24px var(--primary-glow), 24px 16px 64px -24px var(--secondary-glow);
+    animation: rise 420ms 140ms cubic-bezier(.2, .8, .2, 1) both; }
+  .style-rune .alert__face::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 3px; pointer-events: none; background: linear-gradient(135deg, var(--primary-300), var(--secondary-300));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .style-rune .alert__face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .18) 50%, transparent 62%) no-repeat; background-size: 250% 100%;
+    animation: sheen 1100ms 380ms ease-out both; }
+  @keyframes sheen { from { background-position: 150% 0; } to { background-position: -60% 0; } }
+  .style-rune .alert__badge { animation: rune-pop 600ms cubic-bezier(.3, 1.6, .5, 1) both; }
+  .style-rune .alert__badge::before { content: ""; position: absolute; inset: -6px; z-index: -1; border-radius: 50%;
+    background: conic-gradient(var(--primary-500), var(--secondary-500), var(--primary-300), var(--secondary-300), var(--primary-500));
+    box-shadow: 0 0 26px var(--primary-glow), 0 0 50px var(--secondary-glow); animation: spin 1600ms cubic-bezier(.2, .8, .2, 1) both; }
+  .style-rune .alert__avatar { box-shadow: 0 0 0 3px var(--night-950); }
+  .style-rune .alert__name { font: 400 40px/44px var(--font-display); letter-spacing: .01em; color: var(--ink); }
+  .style-rune .alert__line { color: var(--ink-muted); }
+  @keyframes rune-pop { from { transform: scale(.3); opacity: 0; } 40% { opacity: 1; } to { transform: none; } }
+  @keyframes spin { from { transform: rotate(-220deg); } to { transform: none; } }
+
+  /* ---- Card pull (bits): a card flips over to reveal the viewer. Big cheers get a gold edge and foil. ---- */
+  .style-card { perspective: 1400px; animation: fade-in 160ms both; }
+  .style-card .alert__card { transform-style: preserve-3d; animation: card-flip 900ms cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes card-flip { 0% { transform: translateY(24px) rotateY(-180deg) scale(.8); } 65% { transform: translateY(-3px) rotateY(10deg) scale(1.03); } 100% { transform: none; } }
+  .style-card .alert__face, .style-card .alert__back { border-radius: 24px; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+  .style-card .alert__face { background: radial-gradient(80% 60% at 50% 0%, var(--primary-wash), transparent 70%), linear-gradient(180deg, var(--night-800), var(--night-950));
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .55), 0 0 44px -12px var(--primary-glow); }
+  .style-card .alert__face::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 3px; pointer-events: none; background: linear-gradient(150deg, var(--primary-300), var(--secondary-300) 60%, var(--primary-500));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .style-card.is-foil .alert__face::before { background: linear-gradient(150deg, #fff1bf, #d9a440 30%, #fff4cf 50%, #b8862b 75%, #ffe39a); }
+  .style-card .alert__frame { display: block; position: absolute; inset: 8px; border: 1.5px solid rgba(255, 255, 255, .14); border-radius: 16px; pointer-events: none; }
+  .style-card .alert__back { display: block; position: absolute; inset: 0; transform: rotateY(180deg);
+    background:
+      radial-gradient(circle at 50% 50%, transparent 0 28px, var(--primary-300) 29px 31px, transparent 32px 40px, var(--secondary-300) 41px 42px, transparent 43px),
+      repeating-linear-gradient(45deg, var(--primary-wash) 0 2px, transparent 2px 18px),
+      repeating-linear-gradient(-45deg, var(--secondary-wash) 0 2px, transparent 2px 18px),
+      linear-gradient(160deg, var(--night-800), var(--night-950));
+    box-shadow: inset 0 0 0 3px var(--primary-300), 0 20px 50px rgba(0, 0, 0, .55); }
+  .style-card .alert__avatar { box-shadow: 0 0 0 4px var(--night-900), 0 0 0 7px var(--primary-300), 0 8px 26px rgba(0, 0, 0, .5); }
+  .style-card.is-foil .alert__avatar { box-shadow: 0 0 0 4px var(--night-900), 0 0 0 7px #f2c766, 0 0 30px rgba(242, 199, 102, .55); }
+  .style-card .alert__name { font: 400 38px/42px var(--font-display); letter-spacing: .02em; color: var(--ink); }
+  .style-card .alert__line { color: var(--ink-muted); }
+  .style-card.is-foil .alert__face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;
+    background: linear-gradient(115deg, transparent 25%, rgba(255, 80, 200, .22) 38%, rgba(255, 220, 90, .22) 46%, rgba(90, 255, 210, .22) 54%, rgba(100, 140, 255, .22) 62%, transparent 75%);
+    background-size: 300% 100%; animation: foil 3s 700ms ease-in-out infinite alternate both; }
+  @keyframes foil { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+  .style-card.is-leaving { animation: leave-fade-only 420ms cubic-bezier(.4, 0, 1, 1) both; }
+  .style-card.is-leaving .alert__card { animation: card-out 420ms cubic-bezier(.4, 0, 1, 1) both; }
+  @keyframes leave-fade-only { to { opacity: 0; } }
+  @keyframes card-out { to { transform: rotateY(90deg) scale(.9); } }
+
+  /* ---- Poro party (subs and gift subs): a sticker that bounces in, then emojis and confetti fly. ---- */
+  .style-party .alert__face { border: 5px solid #fff; border-radius: 999px;
+    background: linear-gradient(135deg, var(--primary-500), var(--secondary-500));
+    box-shadow: 0 8px 0 rgba(0, 0, 0, .25), 0 20px 40px rgba(0, 0, 0, .45); color: var(--night-950);
+    transform: rotate(-2deg); animation: party-pop 640ms 240ms cubic-bezier(.3, 1.6, .5, 1) both; }
+  @keyframes party-pop { from { opacity: 0; transform: rotate(-12deg) scale(.4); } 30% { opacity: 1; } to { transform: rotate(-2deg); } }
+  .style-party .alert__badge { left: -29px; transform-origin: 50% 100%; animation: party-drop 900ms both, party-wiggle 800ms 1000ms ease-in-out; }
+  @keyframes party-drop {
+    0% { opacity: 0; transform: translateY(-140px) scale(.6); animation-timing-function: cubic-bezier(.5, 0, 1, 1); }
+    35% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+    45% { transform: scale(1.24, .76); animation-timing-function: ease-out; }
+    62% { transform: translateY(-24px) scale(.9, 1.12); animation-timing-function: ease-in; }
+    78% { transform: scale(1.06, .94); animation-timing-function: ease-out; }
+    100% { transform: none; } }
+  @keyframes party-wiggle { 25% { transform: rotate(9deg); } 50% { transform: rotate(-7deg); } 75% { transform: rotate(4deg); } }
+  .style-party .alert__avatar { box-shadow: 0 0 0 5px #fff, 0 8px 0 5px rgba(0, 0, 0, .22); }
+  .style-party .alert__name { font: 400 40px/44px "Lilita One", sans-serif; color: #07101f; }
+  .style-party .alert__line { font-weight: 700; color: rgba(6, 12, 24, .82); }
+  .style-party.is-leaving { animation: party-out 380ms cubic-bezier(.6, -.4, .8, .4) both; }
+  @keyframes party-out { 30% { transform: scale(1.06); } to { opacity: 0; transform: scale(0) rotate(10deg); } }
+
+  /* ---- Raids pulse a deck-coloured glow around the game, and the viewer count ticks up. ---- */
+  .alert__line { font-variant-numeric: tabular-nums; }
+  .game-pulse { position: absolute; left: 432px; top: 48px; width: 1440px; height: 810px; border-radius: 16px; pointer-events: none; opacity: 0;
+    box-shadow: inset 0 0 0 4px var(--primary-300), inset 0 0 90px var(--primary-glow), 0 0 50px var(--primary-glow); }
+  .game-pulse.is-on { animation: game-pulse 1100ms 200ms ease-out 2 both; }
+  @keyframes game-pulse { 25% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes spin-loop { to { transform: rotate(360deg); } }
+
+  /* Raid (Rift): a bright slit tears open into the strip, glass shards fly out, the badge spins out of a portal.
+     The fill is the deck's two colours, flowing along the strip, inside a spinning white-and-deck border. */
+  @property --rift-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  .style-raid-rift .alert__face { isolation: isolate; padding-right: 44px; }
+  .style-raid-rift .alert__face::before, .style-raid-rift .alert__face::after { content: ""; position: absolute; z-index: -1; border-radius: 999px; pointer-events: none; }
+  .style-raid-rift .alert__face::before { inset: -4px; background: conic-gradient(from var(--rift-angle), #ffffff, var(--primary-300), #ffffff, var(--secondary-300), #ffffff);
+    box-shadow: 0 0 40px var(--primary-glow), 0 0 90px var(--secondary-glow);
+    animation: rift-open 640ms 180ms cubic-bezier(.2, .8, .2, 1) both, rift-spin 2.2s linear infinite; }
+  .style-raid-rift .alert__face::after { inset: 0; background: linear-gradient(110deg, var(--primary-500), var(--secondary-500) 50%, var(--primary-500)); background-size: 200% 100%;
+    animation: rift-open 640ms 180ms cubic-bezier(.2, .8, .2, 1) both, rift-flow 5s linear infinite; }
+  @keyframes rift-open { from { clip-path: inset(0 50% round 999px); filter: brightness(4); } 25% { clip-path: inset(0 47% round 999px); } to { clip-path: inset(-80px round 999px); filter: none; } }
+  @keyframes rift-spin { to { --rift-angle: 360deg; } }
+  @keyframes rift-flow { to { background-position: 200% 0; } }
+  .style-raid-rift .alert__name, .style-raid-rift .alert__line { animation: fade-in 300ms 560ms both; }
+  .style-raid-rift .alert__name { font: 400 42px/46px var(--font-display); letter-spacing: .01em; color: #07101f; }
+  .style-raid-rift .alert__line { font-weight: 700; color: rgba(6, 12, 24, .82); }
+  .style-raid-rift .alert__badge { animation: rift-badge 700ms 300ms cubic-bezier(.3, 1.4, .5, 1) both; }
+  .style-raid-rift .alert__badge::before { content: ""; position: absolute; inset: -12px; z-index: -1; border-radius: 50%; filter: blur(3px);
+    background: conic-gradient(var(--primary-500), transparent 25%, var(--secondary-500) 50%, transparent 75%, var(--primary-500)); animation: spin-loop 1.4s linear infinite; }
+  .style-raid-rift .alert__avatar { box-shadow: 0 0 0 3px var(--night-950), 0 0 0 5px var(--primary-300); }
+  @keyframes rift-badge { from { opacity: 0; transform: scale(0) rotate(-270deg); } to { opacity: 1; transform: none; } }
+
+</style>
+</head>
+<body>
+<div id="controls">
+  <label>Event <select id="event">
+    <option value="follow">Follow (rune burst)</option>
+    <option value="sub">Sub (poro party)</option>
+    <option value="resub">Resub, 7 months (poro party)</option>
+    <option value="gift">Gift subs, 5 (poro party)</option>
+    <option value="bomb">Gift subs, 50 (poro party)</option>
+    <option value="bits">Bits, 100 (card pull)</option>
+    <option value="bitsbig">Bits, 5,000 (card pull)</option>
+    <option value="raid">Raid, 42 viewers (rift)</option>
+  </select></label>
+  <label>Name <input type="text" id="name" size="16"></label>
+  <label>Deck <select id="primary"></select> / <select id="secondary"></select></label>
+  <label>Speed <select id="speed">
+    <option value="1">1x</option>
+    <option value="0.5">0.5x</option>
+    <option value="0.25">0.25x</option>
+  </select></label>
+  <label>Sound <select id="loudness">
+    <option value="boosted">Boosted to -1 dB</option>
+    <option value="original">Original</option>
+  </select></label>
+  <label>Volume <input type="range" id="volume" min="0" max="100" step="5"></label>
+  <button id="replay">Replay</button>
+  <button id="play">Play full alert</button>
+</div>
+<div id="stage">
+  <iframe id="scene"></iframe>
+  <div id="overlay">
+    <div id="pulse" class="game-pulse"></div>
+    <canvas id="fx-back" width="1920" height="1080"></canvas>
+    <div id="alert" class="alert" hidden></div>
+    <canvas id="fx-front" width="1920" height="1080"></canvas>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const domains = ['fury', 'body', 'order', 'calm', 'mind', 'chaos'];
+// Over the opponent's face-down hand: top centre of the board (game x ~816 of 1920), so canvas x 432 + 816 * 0.75.
+const ALERT_CENTRE = 1044;
+
+// Each event's style, hold time (s) and line under the name. m scales the effects: bigger events get more sparks, emojis and glints.
+const EVENTS = {
+  follow:  { style: 'rune',  hold: 4, m: 1,   line: 'New follower' },
+  sub:     { style: 'party', hold: 6, m: 1.6, line: 'Just subscribed at tier 1', emoji: ['⭐', '🎉', '💜'] },
+  resub:   { style: 'party', hold: 6, m: 1.6, line: 'Subscribed for 7 months',   emoji: ['🎂', '⭐', '🎉'] },
+  gift:    { style: 'party', hold: 6, m: 2.2, line: 'Just gifted 5 subs',        emoji: ['🎁', '🎉', '💜'] },
+  bomb:    { style: 'party', hold: 8, m: 3.6, line: 'Just gifted 50 subs',       emoji: ['🎁', '🎉', '💥', '💜'] },
+  bits:    { style: 'card',  hold: 5, m: 1.2, line: 'Cheered 100 bits' },
+  bitsbig: { style: 'card',  hold: 8, m: 3.2, line: 'Cheered 5,000 bits', foil: true },
+  raid:    { style: 'raid',  hold: 8, m: 3,   line: 'Raiding with 42 viewers', viewers: 42 },
+};
+
+const defaults = { event: 'follow', name: 'runeweaver_ana', primary: 'calm', secondary: 'order', speed: '1', loudness: 'boosted', volume: '80' };
+const q = new URLSearchParams(location.search);
+const state = Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, q.get(k) || v]));
+if (!EVENTS[state.event]) state.event = defaults.event;
+for (const id of ['primary', 'secondary']) $(id).innerHTML = domains.map((d) => `<option value="${d}">${d[0].toUpperCase() + d.slice(1)}</option>`).join('');
+for (const id of ['event', 'name', 'primary', 'secondary', 'speed', 'loudness', 'volume']) $(id).value = state[id];
+
+// ---- Sound: decoded once and played through a gain node, so it can be boosted past the file's own level
+// (it peaks around -23 dB). Browsers only allow sound after a click, so the first render on load is silent.
+const audio = { ctx: new AudioContext(), buffer: null, boost: 1 };
+fetch('alert-sound.mp4').then((res) => res.arrayBuffer()).then((data) => audio.ctx.decodeAudioData(data)).then((buffer) => {
+  let peak = 0;
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) for (const v of buffer.getChannelData(ch)) peak = Math.max(peak, Math.abs(v));
+  Object.assign(audio, { buffer, boost: 0.89 / peak }); // 0.89 = -1 dB
+});
+function playSound() {
+  if (!audio.buffer) return;
+  audio.ctx.resume();
+  const src = audio.ctx.createBufferSource();
+  const gain = audio.ctx.createGain();
+  src.buffer = audio.buffer;
+  src.playbackRate.value = fx.speed;
+  gain.gain.value = Number(state.volume) / 100 * (state.loudness === 'boosted' ? audio.boost : 1);
+  src.connect(gain).connect(audio.ctx.destination);
+  src.start();
+}
+
+// Show the sample game screenshot in the scene's game stand-in (same origin, so the iframe's DOM is reachable).
+$('scene').addEventListener('load', () => {
+  const doc = $('scene').contentDocument;
+  const fill = () => {
+    const game = doc.querySelector('.src--game');
+    if (!game) return setTimeout(fill, 50);
+    game.innerHTML = '';
+    game.style.background = 'url(game-sample.webp) center / 100% 100%';
+  };
+  fill();
+});
+
+// ---- Particles: two canvases, one behind the alert and one in front. Times run on fx.t so Speed slows them too.
+const ctxs = { back: $('fx-back').getContext('2d'), front: $('fx-front').getContext('2d') };
+const fx = { parts: [], queue: [], t: 0, speed: 1 };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const at = (ms, fn) => fx.queue.push({ at: fx.t + ms / 1000, fn });
+const add = (p) => fx.parts.push({ age: 0, drag: 1, g: 0, rot: 0, spin: 0, vx: 0, vy: 0, layer: 'back', ...p });
+
+function star(x, cx, cy, s, rot) {
+  x.save(); x.translate(cx, cy); x.rotate(rot); x.beginPath();
+  for (let i = 0; i < 8; i++) { const r = i % 2 ? s * .18 : s; const a = i * Math.PI / 4; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  x.closePath(); x.fill(); x.restore();
+}
+const DRAW = {
+  spark(x, p, k) {
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = 1 - k; x.strokeStyle = p.color; x.lineCap = 'round'; x.lineWidth = p.w;
+    x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * p.tail, p.y - p.vy * p.tail); x.stroke();
+  },
+  ring(x, p, k) {
+    const e = 1 - (1 - k) ** 3;
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = (1 - k) * p.alpha; x.strokeStyle = p.color; x.lineWidth = Math.max(1, p.w * (1 - k));
+    x.beginPath(); x.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * e, 0, Math.PI * 2); x.stroke();
+  },
+  flash(x, p, k) {
+    const r = p.r * (.4 + .6 * (1 - (1 - k) ** 2));
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = (1 - k) ** 2;
+    const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); g.addColorStop(0, '#ffffff'); g.addColorStop(.25, p.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill();
+  },
+  glint(x, p, k) {
+    const s = p.size * Math.sin(Math.PI * k);
+    if (s <= 0) return;
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = .4;
+    const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 1.1); g.addColorStop(0, p.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, s * 1.1, 0, Math.PI * 2); x.fill();
+    x.globalAlpha = 1; x.fillStyle = p.color; star(x, p.x, p.y, s, p.rot);
+  },
+  emoji(x, p, k) {
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = k > .75 ? (1 - k) * 4 : 1;
+    x.save(); x.translate(p.x, p.y); x.rotate(p.rot);
+    x.font = `${p.size}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(p.ch, 0, 0); x.restore();
+  },
+  confetti(x, p, k) {
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = k > .8 ? (1 - k) * 5 : 1;
+    x.save(); x.translate(p.x, p.y); x.rotate(p.rot); x.scale(1, Math.cos(p.age * p.flip));
+    x.fillStyle = p.color; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore();
+  },
+  slit(x, p, k) {
+    x.save(); x.translate(p.x, p.y); x.scale(.06 + k * .6, 1);
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = (1 - k) ** 1.5;
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, p.r); g.addColorStop(0, '#ffffff'); g.addColorStop(.3, p.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, p.r, 0, Math.PI * 2); x.fill(); x.restore();
+  },
+  shard(x, p, k) {
+    // Glass: a see-through fill with a bright edge.
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = (1 - k) * .45;
+    x.save(); x.translate(p.x, p.y); x.rotate(p.rot); x.fillStyle = p.color; x.strokeStyle = '#ffffff'; x.lineWidth = 1.5; x.beginPath();
+    x.moveTo(p.pts[0], p.pts[1]); x.lineTo(p.pts[2], p.pts[3]); x.lineTo(p.pts[4], p.pts[5]); x.closePath(); x.fill();
+    x.globalAlpha = (1 - k) * .9; x.stroke(); x.restore();
+  },
+};
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * fx.speed;
+  last = now; fx.t += dt;
+  const due = fx.queue.filter((qd) => fx.t >= qd.at);
+  fx.queue = fx.queue.filter((qd) => fx.t < qd.at);
+  due.forEach((qd) => qd.fn());
+  for (const x of Object.values(ctxs)) { x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, 1920, 1080); }
+  fx.parts = fx.parts.filter((p) => (p.age += dt) < p.life);
+  for (const p of fx.parts) {
+    const d = p.drag ** (dt * 60);
+    p.vx *= d; p.vy *= d; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+    DRAW[p.kind](ctxs[p.layer], p, p.age / p.life);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const flash = (o, color, r) => add({ kind: 'flash', x: o.x, y: o.y, r, color, life: .4 });
+const ring = (o, color, r0, r1, life, w, alpha = .9, layer = 'back') => add({ kind: 'ring', layer, x: o.x, y: o.y, r0, r1, life, w, alpha, color });
+const glint = (pt, size, color, life = .8) => add({ kind: 'glint', layer: 'front', x: pt.x, y: pt.y, size, color, life, rot: rnd(-.3, .3), spin: rnd(-1, 1) });
+function sparks(o, n, colours, speed = [520, 1200]) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), v = rnd(...speed);
+    add({ kind: 'spark', x: o.x + Math.cos(a) * 50, y: o.y + Math.sin(a) * 50, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: .92, g: 380, life: rnd(.5, 1), w: rnd(2.5, 4.5), tail: .06, color: pick(colours) });
+  }
+}
+function shards(o, n, colours, dir, spread) {
+  for (let i = 0; i < n; i++) {
+    const a = dir + rnd(-spread / 2, spread / 2), v = rnd(300, 900), s = rnd(8, 22);
+    add({ kind: 'shard', layer: 'front', x: o.x + rnd(-6, 6), y: o.y + rnd(-30, 30), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: .94, g: 260, life: rnd(.8, 1.5),
+      rot: rnd(0, 6), spin: rnd(-6, 6), color: pick(colours), pts: [0, -s, s * rnd(.4, 1), s * rnd(.2, .8), -s * rnd(.4, 1), s * rnd(.2, .8)] });
+  }
+}
+// Ticks the line's viewer count up from 0.
+function countUp(lineEl, viewers, startMs) {
+  for (let i = 0; i <= 20; i++) at(startMs + i * 55, () => { lineEl.textContent = `Raiding with ${Math.round(viewers * (1 - (1 - i / 20) ** 3))} viewers`; });
+}
+function perimeter(r) {
+  let t = Math.random() * 2 * (r.w + r.h), x, y;
+  if (t < r.w) { x = r.x + t; y = r.y; }
+  else if ((t -= r.w) < r.h) { x = r.x + r.w; y = r.y + t; }
+  else if ((t -= r.h) < r.w) { x = r.x + t; y = r.y + r.h; }
+  else { x = r.x; y = r.y + t - r.w; }
+  return { x: x + rnd(-8, 8), y: y + rnd(-8, 8) };
+}
+
+// What each style throws around. o = badge centre, r = the face's box, c = deck colours, e = the event.
+const BURSTS = {
+  rune(o, r, c, e) {
+    at(90, () => { flash(o, c.p3, 170); ring(o, c.p3, 52, 230, .7, 7); sparks(o, Math.round(26 * e.m), [c.p3, c.p5, c.s3, '#ffffff']); });
+    at(240, () => ring(o, c.s3, 52, 320, .9, 4));
+  },
+  card(o, r, c, e) {
+    at(330, () => { flash(o, '#ffffff', 150); for (let i = 0; i < Math.round(7 * e.m); i++) glint(perimeter(r), rnd(12, 26), pick(['#ffffff', c.p3, c.s3])); });
+    if (e.foil) for (let i = 0; i < 16; i++) at(900 + i * 420, () => glint(perimeter(r), rnd(14, 30), pick(['#ffffff', '#ffe9a8', c.s3])));
+  },
+  party(o, r, c, e) {
+    at(320, () => {
+      ring(o, '#ffffff', 52, 180, .45, 9, 1, 'front');
+      for (let i = 0; i < Math.round(8 * e.m); i++) {
+        const dir = Math.random() < .5 ? -1 : 1;
+        add({ kind: 'emoji', layer: 'front', ch: pick(e.emoji), x: o.x, y: o.y, vx: dir * rnd(300, 780), vy: -rnd(150, 450), g: 1700, drag: .995, life: rnd(1.6, 2.4), size: rnd(34, 56), rot: rnd(-.5, .5), spin: rnd(-5, 5) });
+      }
+      for (let i = 0; i < Math.round(26 * e.m); i++) {
+        const dir = Math.random() < .5 ? -1 : 1;
+        add({ kind: 'confetti', layer: 'front', x: o.x + rnd(-26, 26), y: o.y, vx: dir * rnd(100, 720), vy: -rnd(150, 520), g: 900, drag: .97, life: rnd(1.6, 2.8),
+          w: rnd(7, 12), h: rnd(4, 8), color: pick([c.p5, c.s5, c.p3, c.s3, '#ffffff', '#ffd46b']), rot: rnd(0, 6), spin: rnd(-9, 9), flip: rnd(6, 14) });
+      }
+    });
+  },
+  'raid-rift'(o, r, c) {
+    const mid = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    const colours = [c.p3, c.s3, c.p5, '#ffffff'];
+    at(150, () => add({ kind: 'slit', layer: 'front', x: mid.x, y: mid.y, r: 160, color: c.p3, life: .7 }));
+    at(260, () => { shards(mid, 40, colours, 0, 1.3); shards(mid, 40, colours, Math.PI, 1.3); });
+    at(520, () => { flash(o, c.s3, 190); ring(o, c.s3, 52, 260, .8, 6); });
+  },
+};
+
+const esc = (s) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+const setSpeed = () => $('overlay').getAnimations({ subtree: true }).forEach((a) => { a.playbackRate = fx.speed; });
+function fitName(n) {
+  let size = parseFloat(getComputedStyle(n).fontSize);
+  while (n.scrollWidth > n.clientWidth + 1 && size > 28) { size -= 2; n.style.fontSize = `${size}px`; }
+}
+// Position of an element inside the overlay, ignoring transforms (so mid-animation positions don't matter).
+function posIn(node, root) {
+  let x = 0, y = 0;
+  for (let n = node; n && n !== root; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+  return { x, y };
+}
+
+let sceneDeck = '';
+function render(full) {
+  history.replaceState(null, '', '?' + new URLSearchParams(state));
+  if (`${state.primary}/${state.secondary}` !== sceneDeck) {
+    sceneDeck = `${state.primary}/${state.secondary}`;
+    $('scene').src = `./?w=game-scene&primary=${state.primary}&secondary=${state.secondary}`;
+  }
+  const overlay = $('overlay');
+  Object.assign(overlay.dataset, { primary: state.primary, secondary: state.secondary });
+  fx.speed = Number(state.speed);
+  fx.parts = []; fx.queue = [];
+
+  const e = EVENTS[state.event];
+  const style = e.style === 'raid' ? 'raid-rift' : e.style;
+  const el = $('alert');
+  el.hidden = false;
+  el.className = 'alert';
+  el.style.left = el.style.width = '';
+  void el.offsetWidth; // restart the alert's own animation
+  el.className = `alert style-${style}${e.foil ? ' is-foil' : ''}`;
+  el.innerHTML = `
+    <div class="alert__card">
+      <div class="alert__back" aria-hidden="true"></div>
+      <div class="alert__face">
+        <i class="alert__frame" aria-hidden="true"></i>
+        <div class="alert__badge"><div class="alert__avatar"><img src="avatar.png" alt=""></div></div>
+        <h2 class="alert__name">${esc(state.name || 'someone')}</h2>
+        <p class="alert__line">${e.line}</p>
+      </div>
+    </div>`;
+  fitName(el.querySelector('.alert__name'));
+  const badge = el.querySelector('.alert__badge');
+  const face = el.querySelector('.alert__face');
+  // Centre what you see, badge included (it hangs off the left end). Lock the width so a ticking count can't jiggle it.
+  el.style.left = `${ALERT_CENTRE - (el.offsetWidth - Math.max(0, -badge.offsetLeft)) / 2}px`;
+  el.style.width = `${el.offsetWidth}px`;
+  const pulse = $('pulse');
+  pulse.classList.remove('is-on');
+  if (e.style === 'raid') { void pulse.offsetWidth; pulse.classList.add('is-on'); }
+  setSpeed();
+
+  const cs = getComputedStyle(overlay);
+  const col = (v) => cs.getPropertyValue(v).trim();
+  const c = { p3: col('--primary-300'), p5: col('--primary-500'), s3: col('--secondary-300'), s5: col('--secondary-500') };
+  const b = posIn(badge, overlay);
+  const f = posIn(face, overlay);
+  const o = { x: b.x + badge.offsetWidth / 2, y: b.y + badge.offsetHeight / 2 };
+  const r = { x: f.x, y: f.y, w: face.offsetWidth, h: face.offsetHeight };
+  BURSTS[style](o, r, c, e);
+  if (e.viewers) countUp(el.querySelector('.alert__line'), e.viewers, 500);
+  playSound();
+
+  if (full) at(e.hold * 1000, () => {
+    el.classList.add('is-leaving');
+    setSpeed();
+    at(460, () => { el.hidden = true; });
+  });
+}
+
+for (const id of ['event', 'primary', 'secondary', 'speed', 'loudness', 'volume']) $(id).addEventListener('change', (ev) => { state[id] = ev.target.value; render(); });
+$('name').addEventListener('input', (ev) => { state.name = ev.target.value; render(); });
+$('replay').addEventListener('click', () => render());
+$('play').addEventListener('click', () => render(true));
+
+const fit = () => {
+  const top = $('controls').offsetHeight;
+  Object.assign($('stage').style, { top: `${top}px`, transform: `scale(${Math.min(innerWidth / 1920, (innerHeight - top) / 1080)})` });
+};
+addEventListener('resize', fit);
+fit();
+Promise.all(['40px "Bebas Neue"', '18px Figtree', '40px "Lilita One"'].map((f) => document.fonts.load(f))).then(() => render());
+</script>
+</body>
+</html>

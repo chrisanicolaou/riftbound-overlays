@@ -139,7 +139,7 @@ StreamElements sends a gift bomb as one event with `bulkGifted` (`sender` is the
   - Optional `followSound`, `subSound`, `bitsSound` and `raidSound`. Blank means use `alertSound`.
   - A `volume` slider, 0–100.
 - The sound plays as the alert appears. Muting from the activity feed silences it until it's unmuted.
-- **The sound for now** is the streamer's `C:\Users\chris\Videos\Riftbound\Channel Assets\timewarp noise.mp4`: a 2.2-second swell peaking 0.6s in (stereo, 44.1kHz, AAC).
+- **The sound for now** is the streamer's "timewarp noise" clip, kept locally: a 2.2-second swell peaking 0.6s in (stereo, 44.1kHz, AAC).
   - It's very quiet, peaking around −23 dBFS.
   - Make a WAV copy boosted to peak at −1 dBFS. This machine has no ffmpeg, but the browser can decode the file (the draft does, with Web Audio), so a small converter page works.
   - The streamer uploads the WAV through the `alertSound` field. Never commit the sound files.

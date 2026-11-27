@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Stand-in for the ProChat chat overlay (prochat.gg/chat/overlay), for local previews only.
+     Same DOM and stylesheet as the real overlay, with made-up messages and the recommended overlay
+     settings from widgets/game-scene/README.md applied (Figtree, 20px, transparent background). -->
+<html lang="en" class="chat-overlay" data-chat-overlay-message-content-outline="disabled" data-chat-overlay-message-content-shadow="disabled" data-chat-overlay-hide-chatter-badges="false"
+      style="--chat-overlay-message-font-family: 'Figtree', sans-serif; --chat-overlay-font-size: 20px;">
+<head>
+<meta charset="utf-8">
+<title>ProChat mock</title>
+<link rel="stylesheet" href="https://prochat.gg/chat/assets/main-4dolfFEE.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree&display=swap">
+<style>
+  html, body { background: transparent !important; overflow: hidden; }
+  #main-chat-messages-container { height: 100vh; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div id="main-content" style="display: flex;">
+  <div id="chat-messages-and-sidebar-container"><div id="chat-split-container"><div id="all-messages-container">
+    <div id="main-chat-messages-container"><div id="main-chat-message-list"></div></div>
+  </div></div></div>
+</div>
+<script>
+const icons = {
+  Twitch: 'https://prochat.gg/chat/assets/twitch-icon-g5-WmEyo.png',
+  YouTube: 'https://prochat.gg/chat/assets/youtube-icon-Bqkcspow.png',
+};
+const messages = [
+  ['Twitch', 'runeweaver_ana', '#1E90FF', 'what does this deck do into control'],
+  ['YouTube', 'Mo Teixeira', '#c3c3c3', 'first time catching the stream, love the overlay'],
+  ['Twitch', 'BattlefieldHeld', '#FF7F50', 'hold the left one, they have no answers left'],
+  ['YouTube', 'Priya K', '#c3c3c3', 'gg'],
+  ['Twitch', 'mulligan_enjoyer', '#9ACD32', 'is the sideboard plan the same for game 2?'],
+  ['Twitch', 'DeckTechDan', '#DAA520', 'that draw was disgusting'],
+];
+const list = document.getElementById('main-chat-message-list');
+function add([platform, name, colour, text], i) {
+  const block = document.createElement('div');
+  block.className = `message-block transparent-background-color chatMessageVisible alternating-message-background-${i % 2 ? 'odd' : 'even'}`;
+  block.setAttribute('platform', platform);
+  block.setAttribute('itemtype', 'message');
+  block.innerHTML = `<div class="chat-item-layout chat-item-layout-message"><div class="chat-item-line"><span class="chat-item-meta">` +
+    `<span class="platform-container show-platform-container"><img class="platform-icon" alt="" src="${icons[platform]}"></span>` +
+    `<span class="chatter-container add-normal-margin-right"><span class="chatter-name" style="--chatter-name-color: ${colour}; --chatter-name-color-on-dark: ${colour};"></span></span></span>` +
+    `<span class="chat-item-content"><span class="chat-message" style="--chat-message-size: 1em; --chat-message-color: #fff;"><span class="chat-message-token chat-message-text-token"></span></span></span></div></div>`;
+  block.querySelector('.chatter-name').textContent = name;
+  block.querySelector('.chat-message-text-token').textContent = text;
+  list.append(block);
+}
+messages.forEach(add);
+</script>
+</body>
+</html>

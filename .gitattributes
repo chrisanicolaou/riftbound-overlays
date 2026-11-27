@@ -1,0 +1,4 @@
+# Text files are stored and checked out with LF line endings, whatever the editor writes. Batch files keep CRLF,
+# which cmd.exe needs. Git detects binary files (fonts, images) by itself.
+* text=auto eol=lf
+*.bat text eol=crlf

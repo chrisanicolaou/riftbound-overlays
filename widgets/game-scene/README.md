@@ -8,7 +8,7 @@ The backdrop is the design system's shatter Backdrop: the deck's two colours as 
 
 The bar, left to right:
 
-- **Title:** a deck name ("Kai'Sa") or a stream title ("Kai'Sa coaching from willwin"), set in the settings or with `!title`. Long titles shrink from 44px to 32px to fit, up to about 45 characters.
+- **Title:** a deck name ("Kai'Sa") or a stream title ("Kai'Sa coaching with a guest"), set in the settings or with `!title`. Long titles shrink from 44px to 32px to fit, up to about 45 characters.
 - **Current opponent:** e.g. "Renekton". Hidden until set.
 - **Ticker:** your info lines plus the latest follower, sub and raid, one every N seconds. A new follower, sub or raid shows straight away. Events are Twitch only.
 - **Record:** the stream's wins and losses.
@@ -58,7 +58,7 @@ From you or a moderator, in Twitch chat (ProChat can send them). StreamElements 
 | `!vs` | hides the current opponent |
 | `!colors red blue` (or `!colours`) | sets the deck's two colours, here and in the alerts widget: red, orange, yellow, green, blue or purple |
 | `!colors` | goes back to the Primary / Secondary settings |
-| `!title Kai'Sa coaching from willwin` | sets the bar title (up to 60 characters) |
+| `!title Kai'Sa coaching with a guest` | sets the bar title (up to 60 characters) |
 | `!title` | goes back to the bar title setting |
 | `!guest Priya K` | sets the guest camera's name tag in the duo layout (up to 24 characters) |
 | `!guest` | goes back to the guest name setting |
@@ -114,6 +114,6 @@ Names keep each viewer's platform colour. ProChat can't change that.
 
 ## Preview
 
-Run `python -m http.server 8765` in the repo root, then open `http://localhost:8765/preview/?w=game-scene&primary=calm&secondary=order`. Any field can go in the query string, so add `&trainSeconds=15` to watch a sub train end quickly, or `&layout=duo&guestName=willwin` for the duo layout. Chat in the preview is a mock of ProChat with made-up messages. In the browser console, `sendChat("!win")` sends a command as the broadcaster, and `sendEvent("follower-latest", { name: "someone" })` fires an event.
+Run `python -m http.server 8765` in the repo root, then open `http://localhost:8765/preview/?w=game-scene&primary=calm&secondary=order`. Any field can go in the query string, so add `&trainSeconds=15` to watch a sub train end quickly, or `&layout=duo&guestName=Guest` for the duo layout. Chat in the preview is a mock of ProChat with made-up messages. In the browser console, `sendChat("!win")` sends a command as the broadcaster, and `sendEvent("follower-latest", { name: "someone" })` fires an event.
 
 To start a sub train, send two or more subs: `sendEvent("subscriber-latest", { name: "someone", amount: 1 })`. A gift bomb is `sendEvent("subscriber-latest", { bulkGifted: true, sender: "someone", amount: 50 })`. The unit tests for the train's counting and timing run with `node --test tests/game-scene-train.test.js`.

@@ -37,7 +37,7 @@ for (const name of ['game-scene', 'alerts']) {
 
 const g = load('game-scene');
 test('!title sets the bar title', () => {
-  assert.equal(g.titleCommand("!title Kai'Sa coaching from willwin"), "Kai'Sa coaching from willwin");
+  assert.equal(g.titleCommand("!title Kai'Sa coaching with a guest"), "Kai'Sa coaching with a guest");
   assert.equal(g.titleCommand('!TITLE  Renekton  '), 'Renekton');
   assert.equal(g.titleCommand(`!title ${'x'.repeat(80)}`), 'x'.repeat(60));
 });

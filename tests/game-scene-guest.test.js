@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const load = require('./load-widget');
 
 const g = load('game-scene');
-const fields = { guestName: 'willwin' };
+const fields = { guestName: 'Guest' };
 
 test('!guest sets the guest name', () => {
   assert.equal(g.guestCommand('!guest Priya K'), 'Priya K');
@@ -18,8 +18,8 @@ test('other messages are not guest names', () => {
 });
 test('a saved guest name wins over the setting', () => {
   assert.equal(g.guestToShow({ guest: 'Priya K' }, fields), 'Priya K');
-  assert.equal(g.guestToShow({ guest: '' }, fields), 'willwin');
-  assert.equal(g.guestToShow(null, fields), 'willwin');
-  assert.equal(g.guestToShow({ guest: 5 }, fields), 'willwin');
+  assert.equal(g.guestToShow({ guest: '' }, fields), 'Guest');
+  assert.equal(g.guestToShow(null, fields), 'Guest');
+  assert.equal(g.guestToShow({ guest: 5 }, fields), 'Guest');
   assert.equal(g.guestToShow(null, {}), '');
 });

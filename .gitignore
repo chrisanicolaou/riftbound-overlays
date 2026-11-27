@@ -7,3 +7,23 @@ preview/game-sample.webp
 
 # Scratch space for planning tools.
 .superpowers/
+
+# Tournament overlay: the OBS WebSocket password, and card images (Riot art, kept locally).
+tournament/config.js
+tournament/cards/
+
+# Card detector: its Python environment, test recordings, logs and local settings.
+tournament/detector/.venv/
+tournament/detector/captures/
+tournament/detector/logs/
+tournament/detector/settings.json
+tournament/detector/.detector.lock
+__pycache__/
+
+# Claude Code's personal settings (local permissions and paths).
+.claude/settings.local.json
+
+# Files Windows and macOS make by themselves.
+Thumbs.db
+desktop.ini
+.DS_Store
