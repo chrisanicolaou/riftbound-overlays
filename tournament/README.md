@@ -64,6 +64,7 @@ Prochat's link contains an access token. Keep it in OBS only and never commit it
 - **Round:** type anything, or pick a preset (Round 1–6, Top 8, Quarter-finals, Semi-finals, Final).
 - **Chat:** On or Off. With chat off, the bottom right shows the card back (`cardback.png`, the official card back recoloured to black `#000000` and the overlay's gold `#e6cf9a`; if the file is missing, a drawn card back shows instead). Played cards fade in over the bottom right either way.
 - **New match:** sets points and games back to 0 and resets the timer. Names, legends and the event stay as they are.
+- **Spin wheel:** a coin flip. A navy and gold roulette wheel appears in the middle of the stream, the ball lands on red or black (50/50, never on 0), the pocket lights up and RED or BLACK rises in below the wheel. It fades out 5 seconds after the ball settles. The panel picks the result with the browser's secure random numbers. To try it in a browser, open `overlay.html?preview` and click anywhere, or run `spinWheel()` in the console.
 
 Text you type in the panel reaches the overlay a moment after you stop typing. Buttons update it straight away.
 

@@ -196,3 +196,53 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .played__card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 @media (prefers-reduced-motion: reduce) { .ov *, .ov *::after { transition: none !important; animation: none !important; } }
+
+/* ---- Roulette wheel (the coin flip), middle of the board ---- */
+/* The disc is 640px across, centred on the board; the RED / BLACK plate overlaps its bottom edge. */
+.wheel {
+  position: absolute; left: 640px; top: 172px; width: 640px; height: 728px; pointer-events: none;
+  opacity: 0; transform: scale(0.9);
+  transition: opacity 450ms cubic-bezier(.2, .8, .2, 1), transform 450ms cubic-bezier(.2, .8, .2, 1);
+}
+.wheel.is-in { opacity: 1; transform: none; }
+.wheel.is-out { opacity: 0; transform: scale(0.96); transition-timing-function: ease; }
+.wheel__disc { position: absolute; left: 0; top: 0; width: 640px; height: 640px; border-radius: 50%; box-shadow: 0 24px 64px #020614b3, 0 0 48px #c8aa6e33; }
+.wheel__disc svg { position: absolute; left: 0; top: 0; width: 640px; height: 640px; display: block; overflow: visible; }
+.wheel__rotor { will-change: transform; transform-origin: 50% 50%; }
+.wheel__ball, .wheel__shadow { position: absolute; left: 310px; top: 310px; width: 20px; height: 20px; border-radius: 50%; will-change: transform; }
+.wheel__ball { background: radial-gradient(circle at 34% 30%, #ffffff 0, #f6f3ec 28%, #cfcabf 72%, #8f8a80 100%); }
+.wheel__shadow { background: radial-gradient(closest-side, #000000d9, #00000000); }
+
+/* The pocket the ball landed in lights up and pulses (it turns with the wheel). */
+.wheel__glow { opacity: 0; }
+.wheel__glow path { fill: #fff6e0; fill-opacity: 0.4; stroke: #f3e2b8; stroke-width: 4; stroke-linejoin: round; filter: drop-shadow(0 0 6px #f3e2b8) drop-shadow(0 0 18px #e6cf9a) drop-shadow(0 0 36px #c8aa6e); }
+.is-landed .wheel__glow { animation: wheel-glow-in 250ms ease-out both, wheel-glow 1100ms 250ms ease-in-out infinite alternate; }
+@keyframes wheel-glow-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wheel-glow { from { opacity: 1; } to { opacity: 0.5; } }
+
+/* RED or BLACK, rising in once the ball settles, with one gold sheen sweeping across. */
+.wheel__result {
+  position: absolute; left: 50%; top: 600px; height: 128px; min-width: 320px; padding: 0 56px; border-radius: 24px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: translate(-50%, 24px) scale(0.9);
+  transition: opacity 380ms ease, transform 520ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.is-landed .wheel__result { opacity: 1; transform: translate(-50%, 0); }
+.wheel__result[data-colour="red"] {
+  background: linear-gradient(180deg, #d4434c 0%, #8e1d26 100%);
+  box-shadow: 0 16px 40px #020614a6, 0 0 48px #d4434c73, inset 0 1px 0 #ffffff40, inset 0 0 0 2px var(--gold-500);
+}
+.wheel__result[data-colour="black"] {
+  background: linear-gradient(180deg, #262d3d 0%, #05070c 100%);
+  box-shadow: 0 16px 40px #020614a6, 0 0 48px #c8aa6e4d, inset 0 1px 0 #ffffff26, inset 0 0 0 2px var(--gold-500);
+}
+.wheel__result::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(105deg, #ffffff00 38%, #f3e2b866 50%, #ffffff00 62%) no-repeat; background-size: 300% 100%; background-position: 120% 0;
+}
+.is-landed .wheel__result::after { animation: wheel-sheen 1100ms 300ms ease-out both; }
+@keyframes wheel-sheen { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+.wheel__word {
+  font-family: var(--font-display); font-size: 116px; line-height: 116px; padding-top: 10px; letter-spacing: 0.05em;
+  text-transform: uppercase; color: var(--ink); text-shadow: 0 3px 0 #00000059, 0 0 24px #ffffff26;
+}

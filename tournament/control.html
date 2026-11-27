@@ -39,13 +39,18 @@
   </section>
 
   <section class="box">
-    <p class="eyebrow">Card detector</p>
-    <p class="det" id="det" data-s="off"><span class="det__dot"></span><span id="detText">Not running</span></p>
-    <div class="row flag">
-      <input type="text" id="flagNote" maxlength="200" placeholder="What went wrong? (optional)" autocomplete="off">
-      <button type="button" class="btn btn--flag" id="flagBtn">Flag</button>
+    <p class="eyebrow">Games</p>
+    <div class="games" id="games"></div>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Round timer</p>
+    <p class="clock" id="clock">50:00</p>
+    <div class="row">
+      <button type="button" class="btn btn--primary" id="timerToggle">Start</button>
+      <button type="button" class="btn" id="timerReset">Reset</button>
+      <label class="mins"><input type="number" id="timerMinutes" min="1" max="180" step="1" value="50"> min</label>
     </div>
-    <p class="hint" id="flagHint">Marks this moment if the detector shows a wrong card, shows one late, or misses one. Its recording is then kept, to check later.</p>
   </section>
 
   <section class="box">
@@ -60,24 +65,12 @@
     </datalist>
   </section>
 
-  <section class="box">
-    <p class="eyebrow">Round timer</p>
-    <p class="clock" id="clock">50:00</p>
-    <div class="row">
-      <button type="button" class="btn btn--primary" id="timerToggle">Start</button>
-      <button type="button" class="btn" id="timerReset">Reset</button>
-      <label class="mins"><input type="number" id="timerMinutes" min="1" max="180" step="1" value="50"> min</label>
-    </div>
-  </section>
-
-  <section class="box">
-    <p class="eyebrow">Games</p>
-    <div class="games" id="games"></div>
+  <section class="box box--quiet">
+    <button type="button" class="btn btn--wide" id="newMatch">New match</button>
   </section>
 
   <section class="box box--quiet">
-    <button type="button" class="btn btn--wide" id="newMatch">New match</button>
-    <p class="hint">Sets points and games back to 0 and resets the timer. Names, legends and the event stay.</p>
+    <button type="button" class="btn btn--wide" id="spinWheel">Spin wheel</button>
   </section>
 
   <section class="box">
@@ -98,6 +91,16 @@
         <label class="field"><span>Title</span><input type="text" data-field="title" maxlength="60" autocomplete="off"></label>
       </div>
     </div>
+  </section>
+
+  <section class="box">
+    <p class="eyebrow">Card detector</p>
+    <p class="det" id="det" data-s="off"><span class="det__dot"></span><span id="detText">Not running</span></p>
+    <div class="row flag">
+      <input type="text" id="flagNote" maxlength="200" placeholder="What went wrong? (optional)" autocomplete="off">
+      <button type="button" class="btn btn--flag" id="flagBtn">Flag</button>
+    </div>
+    <p class="hint" id="flagHint">Marks this moment if the detector shows a wrong card, shows one late, or misses one. Its recording is then kept, to check later.</p>
   </section>
 
   <section class="box">

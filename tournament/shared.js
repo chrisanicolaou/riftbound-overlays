@@ -10,6 +10,8 @@
 //   { type: 'hello' }                 "send me the state" (overlay or detector → control, on connect)
 //   { type: 'detector', detector }    the card detector's status, every 10 s (detector → control panel)
 //   { type: 'flag', flag }            "the detector got something wrong here", { note } (control panel → detector)
+//   { type: 'wheel', wheel }          a roulette spin, { pocket } (1–36, never 0), decided by the control panel. The
+//                                     overlay spins the wheel, lands the ball there, shows RED or BLACK, then hides.
 
 const RB_TAG = 'tournament';
 const POINTS_TO_WIN = 8;
@@ -190,6 +192,93 @@ function readMessage(eventData) {
 function normaliseSpotlight(s) {
   if (!s || typeof s !== 'object' || typeof s.image !== 'string' || !s.image) return { image: '', name: '' };
   return { image: s.image, name: str(s.name, '', 80) };
+}
+
+// ---- Roulette wheel (the coin flip) ------------------------------------------------------------------------------
+// A European wheel: 37 pockets, 0 (green) then 1–36 in the real order. The control panel picks red or black 50/50,
+// then one of that colour's 18 pockets, so the ball never lands on 0. The overlay animates the spin from a plan
+// (wheelPlan) and draws each frame from wheelPose; both are plain maths so the tests can check where the ball ends.
+
+const WHEEL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14,
+  31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const WHEEL_RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+const WHEEL_HOLD_MS = 5000;       // how long the result stays up after the ball settles
+const WHEEL_FADE_MS = 450;        // the wheel's fade in and out
+const WHEEL_SETTLE_MAX_MS = 4300; // the latest the ball can settle (wheelPlan keeps under it)
+
+function wheelOrder() { return WHEEL_ORDER.slice(); }
+
+function pocketColour(n) {
+  if (n === 0) return 'green';
+  return WHEEL_RED.includes(n) ? 'red' : 'black';
+}
+
+// rand() returns a number in [0, 1). The first draw is the coin flip, the second picks the pocket of that colour.
+function pickWheelPocket(rand) {
+  const colour = rand() < 0.5 ? 'red' : 'black';
+  const pockets = WHEEL_ORDER.filter((n) => pocketColour(n) === colour);
+  return pockets[Math.min(pockets.length - 1, Math.floor(rand() * pockets.length))];
+}
+
+function normaliseWheel(w) {
+  const n = w && typeof w === 'object' ? w.pocket : undefined;
+  return Number.isInteger(n) && n >= 1 && n <= 36 ? { pocket: n } : null;
+}
+
+// Everything random about how a spin looks. Angles are in degrees, clockwise from 12 o'clock. The wheel turns
+// clockwise and slows down; the ball runs anticlockwise round the outer track, drops in, hops a few times and
+// settles in its pocket, then rides round with the wheel.
+function wheelPlan(pocket, rand) {
+  const step = 360 / 37;
+  const slot = WHEEL_ORDER.indexOf(pocket);
+  const between = (lo, hi) => lo + (hi - lo) * rand();
+  const dropMs = between(2200, 2800);
+  const fallMs = 550;
+  const hops = [{ ms: 320, h: 1 }, { ms: 220, h: 0.5 }, { ms: 130, h: 0.22 }, { ms: 70, h: 0.08 }];
+  const hopsMs = hops.reduce((sum, h) => sum + h.ms, 0);
+  const s0 = between(900, 1100); // the ball's speed against the wheel at launch, degrees per second
+  const s1 = between(380, 480);  // ... and as it leaves the track
+  const restAngle = slot * step + (rand() - 0.5) * 0.2 * step; // where in the pocket it rests, on the wheel
+  const d1 = ((s0 + s1) / 2) * (dropMs / 1000);
+  const d2 = (s1 * ((fallMs + hopsMs) / 1000)) / 3;
+  return {
+    pocket, slot, colour: pocketColour(pocket),
+    wheelStart: rand() * 360, wheelSpeed: between(130, 170), wheelTau: 4.5,
+    s0, s1, dropMs, fallMs, hops, settleMs: dropMs + fallMs + hopsMs,
+    restAngle, startAngle: restAngle + d1 + d2
+  };
+}
+
+// The pose at t ms into the spin: wheel and ball angles (the ball's on screen, not on the wheel), how far the ball
+// has dropped from the track to the pockets (0 to 1) and how high it is mid-hop (0 to 1).
+function wheelPose(plan, t) {
+  const p = plan;
+  const sec = Math.max(0, t) / 1000;
+  const wheel = p.wheelStart + p.wheelSpeed * p.wheelTau * (1 - Math.exp(-sec / p.wheelTau));
+  const td = p.dropMs / 1000;
+  const len = (p.settleMs - p.dropMs) / 1000;
+  let rel; let drop = 0; let hop = 0;
+  if (sec < td) {
+    rel = p.startAngle - (p.s0 * sec + ((p.s1 - p.s0) * sec * sec) / (2 * td));
+  } else if (t < p.settleMs) {
+    const v = (sec - td) / len;
+    rel = p.startAngle - ((p.s0 + p.s1) / 2) * td - (p.s1 * len * (1 - Math.pow(1 - v, 3))) / 3;
+    const intoDrop = t - p.dropMs;
+    if (intoDrop < p.fallMs) {
+      drop = Math.pow(intoDrop / p.fallMs, 2);
+    } else {
+      drop = 1;
+      let at = intoDrop - p.fallMs;
+      for (const h of p.hops) {
+        if (at < h.ms) { const x = at / h.ms; hop = 4 * x * (1 - x) * h.h; break; }
+        at -= h.ms;
+      }
+    }
+  } else {
+    rel = p.restAngle;
+    drop = 1;
+  }
+  return { wheel, ball: wheel + rel, drop, hop, settled: t >= p.settleMs };
 }
 
 // ---- obs-websocket v5 ------------------------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 // Tournament overlay: listens to the control panel through OBS's WebSocket server and draws the match state.
 // It keeps the last state it was sent, so a reload, or opening it before the control panel, still shows the right
-// match. Played cards from the card detector fade in over the bottom right for a few seconds. With ?preview (in a
-// normal browser) it shows camera stand-ins and works without OBS.
+// match. Played cards from the card detector fade in over the bottom right for a few seconds, and "Spin wheel" in the
+// panel spins a roulette wheel in the middle (wheel.js). With ?preview (in a normal browser) it shows camera stand-ins
+// and works without OBS.
 
 (function () {
   const cfg = window.RB_CONFIG || {};
@@ -111,6 +112,9 @@
   }
   setInterval(tick, 200);
 
+  // ---- Roulette wheel ----
+  const wheel = createWheel($('wheel'));
+
   function onMessage(m) {
     if (m.type === 'state') {
       state = normaliseState(m.state);
@@ -118,12 +122,19 @@
       render();
     } else if (m.type === 'spotlight') {
       showCard(normaliseSpotlight(m.spotlight));
+    } else if (m.type === 'wheel') {
+      const w = normaliseWheel(m.wheel);
+      if (w) wheel.spin(w.pocket);
     }
   }
 
-  // For testing in the browser console (or OBS's Interact window): setCard('cards/seal-of-discord.png').
+  // For testing in the browser console (or OBS's Interact window): setCard('cards/seal-of-discord.png'),
+  // spinWheel() for a random spin or spinWheel(17) to land on 17.
   window.setCard = (image, name) => onMessage({ type: 'spotlight', spotlight: { image, name } });
   window.setOverlayState = (s) => onMessage({ type: 'state', state: s });
+  window.spinWheel = (pocket) => onMessage({ type: 'wheel', wheel: { pocket: pocket || pickWheelPocket(Math.random) } });
+  // In preview, clicking anywhere spins the wheel.
+  if (preview) root.addEventListener('click', () => window.spinWheel());
 
   render();
 

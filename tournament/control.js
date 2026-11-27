@@ -179,6 +179,20 @@
     commit(true);
   });
 
+  // ---- Roulette wheel ----
+  // The panel decides the spin (with the browser's secure random numbers) and the overlay shows it. The button stays
+  // off until the wheel has gone.
+  function secureRandom() {
+    if (window.crypto && crypto.getRandomValues) return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+    return Math.random();
+  }
+  $('spinWheel').addEventListener('click', () => {
+    const btn = $('spinWheel');
+    if (!link.send({ type: 'wheel', wheel: { pocket: pickWheelPocket(secureRandom) } })) return;
+    btn.disabled = true;
+    setTimeout(() => { btn.disabled = false; }, WHEEL_SETTLE_MAX_MS + WHEEL_HOLD_MS + WHEEL_FADE_MS);
+  });
+
   function escapeHtml(s) {
     return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }

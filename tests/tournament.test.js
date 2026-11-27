@@ -151,3 +151,64 @@ test('detector status: watching, quiet, waiting and problems', () => {
   assert.equal(t.detectorStatus({ mode: 'no camera' }, now, now).s, 'warn');
   assert.match(t.detectorStatus({ mode: 'watching', sending: false }, now, now).text, /not sending/);
 });
+
+// ---- Roulette wheel ----
+
+// A repeatable stand-in for Math.random.
+function seeded(seed) {
+  let s = seed;
+  return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+}
+
+test('wheel: 37 pockets in the European order, 18 red, 18 black, one green 0', () => {
+  const order = t.wheelOrder();
+  assert.equal(order.length, 37);
+  assert.deepEqual([...order].sort((a, b) => a - b), Array.from({ length: 37 }, (_, i) => i));
+  assert.equal(order[0], 0);
+  assert.equal(t.pocketColour(0), 'green');
+  assert.equal(order.filter((n) => t.pocketColour(n) === 'red').length, 18);
+  assert.equal(order.filter((n) => t.pocketColour(n) === 'black').length, 18);
+  // Colours alternate round the wheel, either side of 0.
+  for (let i = 2; i < 37; i++) assert.notEqual(t.pocketColour(order[i]), t.pocketColour(order[i - 1]));
+});
+
+test('wheel: the first draw decides red or black, and it never picks 0', () => {
+  for (const r of [0, 0.25, 0.4999]) assert.equal(t.pocketColour(t.pickWheelPocket(() => r)), 'red');
+  for (const r of [0.5, 0.75, 0.999999]) assert.equal(t.pocketColour(t.pickWheelPocket(() => r)), 'black');
+  const rand = seeded(42);
+  const counts = { red: 0, black: 0, green: 0 };
+  for (let i = 0; i < 20000; i++) counts[t.pocketColour(t.pickWheelPocket(rand))]++;
+  assert.equal(counts.green, 0);
+  assert.ok(Math.abs(counts.red - 10000) < 300, `red came up ${counts.red} times in 20000`);
+});
+
+test('wheel: only pockets 1 to 36 are accepted', () => {
+  assert.deepEqual(t.normaliseWheel({ pocket: 17 }), { pocket: 17 });
+  for (const pocket of [0, 37, -1, 1.5, '17', null]) assert.equal(t.normaliseWheel({ pocket }), null);
+  assert.equal(t.normaliseWheel(null), null);
+});
+
+test('wheel: the ball starts on the track and ends in its pocket, without jumps', () => {
+  const step = 360 / 37;
+  const rand = seeded(7);
+  for (let i = 0; i < 200; i++) {
+    const pocket = t.pickWheelPocket(rand);
+    const plan = t.wheelPlan(pocket, rand);
+    assert.ok(plan.settleMs <= 4300, `settles at ${plan.settleMs} ms`);
+    assert.equal(t.wheelPose(plan, 0).drop, 0);
+    let prev = t.wheelPose(plan, 0);
+    for (let ms = 16; ms <= plan.settleMs + 3000; ms += 16) {
+      const pose = t.wheelPose(plan, ms);
+      assert.ok(Math.abs(pose.ball - prev.ball) < 20, `ball jumps ${pose.ball - prev.ball}° at ${ms} ms`);
+      assert.ok(pose.drop >= prev.drop && pose.hop >= 0 && pose.hop <= 1);
+      prev = pose;
+    }
+    // Where the ball rests, measured on the wheel, is inside the chosen pocket.
+    const end = t.wheelPose(plan, plan.settleMs + 3000);
+    assert.ok(end.settled);
+    const onWheel = (((end.ball - end.wheel) % 360) + 360) % 360;
+    const off = Math.abs(((onWheel - plan.slot * step + 540) % 360) - 180);
+    assert.ok(off < step / 2, `pocket ${pocket}: ${off.toFixed(2)}° from its centre`);
+    assert.equal(t.wheelOrder()[plan.slot], pocket);
+  }
+});
