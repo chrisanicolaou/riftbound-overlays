@@ -6,7 +6,7 @@
 <!-- Makes a quiet alert sound loud enough to upload to StreamElements: scales it so its loudest moment peaks at -1 dBFS
      and saves it as a 192 kbps, 44.1kHz MP3 (StreamElements doesn't take WAVs), mono or stereo like the original. The
      MP3 encoder (lamejs) loads from jsDelivr; nothing is uploaded anywhere, the browser does the work. Serve the repo
-     root (python -m http.server 8765), open /tools/boost-sound.html and pick a file (any format the browser can play,
+     root (python tools/serve.py), open /tools/boost-sound.html and pick a file (any format the browser can play,
      e.g. mp3, mp4/m4a, ogg, wav). ?src=<url> loads a file from the server instead. -->
 <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"
   integrity="sha384-xuasJXVcyv3hZq0eYpelEkBC8l4yufatZXDsKuyCU2rqfhDCb+ftuE/mSfZAteiK" crossorigin="anonymous"></script>

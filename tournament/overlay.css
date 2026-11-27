@@ -42,6 +42,28 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .ph-face-l { left: 28px; }
 .ph-face-r { left: 1604px; }
 .ph-chat { left: 1608px; top: 641px; width: 280px; height: 391px; background: var(--night-900); }
+/* ?preview&board=<picture>: a full 1920×1080 camera frame, cropped to the board as OBS does (the overlay's x is the frame's x). */
+.ph-board.has-picture { background-color: #000; background-repeat: no-repeat; background-size: 1920px 1080px; background-position: -340px 0; }
+
+/* Preview only: the card effects test bar, over the gap in the left column. */
+.fxtest {
+  position: absolute; left: 28px; top: 580px; width: 288px; padding: 10px 12px; border-radius: 16px;
+  display: flex; flex-direction: column; gap: 6px;
+  background: #070f20f2; box-shadow: inset 0 0 0 1px var(--gold-500); font-family: var(--font-text); color: var(--ink);
+}
+.fxtest__title { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 20px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-300); }
+.fxtest__row { display: flex; gap: 6px; }
+.fxtest select, .fxtest button {
+  flex: 1; min-width: 0; padding: 5px 8px; border: 0; border-radius: 8px; font: 500 14px/18px var(--font-text);
+  background: var(--night-800); color: var(--ink); box-shadow: inset 0 0 0 1px #a8c8ff33;
+}
+.fxtest button { cursor: pointer; background: var(--gold-500); color: var(--night-950); font-weight: 700; box-shadow: none; }
+.fxtest button:hover { background: var(--gold-300); }
+
+/* ---- Card effects (effects/), over the board ---- */
+.fx { position: absolute; left: 340px; top: 0; width: 1240px; height: 1080px; overflow: hidden; pointer-events: none; }
+.fx__layer { position: absolute; inset: 0; }
+.fx__layer canvas { position: absolute; inset: 0; display: block; }
 
 /* ---- Side columns and board edges ---- */
 .side {

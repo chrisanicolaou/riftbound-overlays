@@ -55,6 +55,7 @@
 
     setValue($('round'), state.round);
     [...$('chat').children].forEach((b) => b.classList.toggle('is-on', (b.dataset.chat === 'on') === state.chat));
+    [...$('effects').children].forEach((b) => b.classList.toggle('is-on', (b.dataset.effects === 'on') === state.effects));
 
     gameRows.forEach((row, i) => {
       row.el.classList.toggle('is-current', i === cur);
@@ -177,6 +178,42 @@
     state.games = [0, 0, 0];
     state.timer = timerReset(state.timer);
     commit(true);
+  });
+
+  // ---- Card effects ----
+  // On/Off is part of the match state. Test sends the effect's card to the overlay just as the detector would (its
+  // sample picture and name), plus the look picked here, so it goes through OBS and the overlay's real path: with
+  // effects off, only the card shows. The looks come from the effects' own scripts, loaded here just to list them.
+  [...$('effects').children].forEach((b) => b.addEventListener('click', () => {
+    state.effects = b.dataset.effects === 'on';
+    commit(true);
+  }));
+  loadCardEffects(CARD_EFFECTS);
+  CARD_EFFECTS.forEach((e) => $('effectPick').add(new Option(e.cards[0], e.id)));
+  function fillEffectLooks() {
+    const e = cardEffectById($('effectPick').value);
+    const looks = e ? cardEffectLooks(e.id) : {};
+    const sel = $('effectLook');
+    sel.innerHTML = '';
+    Object.entries(looks).forEach(([key, label]) => sel.add(new Option(key === e.look ? `${label} (in use)` : label, key)));
+    sel.hidden = !sel.options.length;
+    if (e && looks[e.look]) sel.value = e.look;
+  }
+  $('effectPick').addEventListener('change', fillEffectLooks);
+  window.addEventListener('load', fillEffectLooks); // the effects' scripts load after this one
+  fillEffectLooks();
+  $('effectTest').addEventListener('click', () => {
+    const e = cardEffectById($('effectPick').value);
+    if (!e) return;
+    const look = $('effectLook').value;
+    const lookName = look ? ` (${cardEffectLooks(e.id)[look]})` : '';
+    const at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (!link.send({ type: 'spotlight', spotlight: { image: e.sample || '', name: e.cards[0], look } })) {
+      $('effectHint').textContent = `Not sent (${at}): the panel isn't connected to OBS.`;
+      return;
+    }
+    $('effectHint').textContent = state.effects ? `Sent ${e.cards[0]}${lookName} at ${at}.`
+      : `Sent ${e.cards[0]} at ${at}, but effects are off, so only the card shows.`;
   });
 
   // ---- Roulette wheel ----

@@ -114,6 +114,6 @@ Names keep each viewer's platform colour. ProChat can't change that.
 
 ## Preview
 
-Run `python -m http.server 8765` in the repo root, then open `http://localhost:8765/preview/?w=game-scene&primary=calm&secondary=order`. Any field can go in the query string, so add `&trainSeconds=15` to watch a sub train end quickly, or `&layout=duo&guestName=Guest` for the duo layout. Chat in the preview is a mock of ProChat with made-up messages. In the browser console, `sendChat("!win")` sends a command as the broadcaster, and `sendEvent("follower-latest", { name: "someone" })` fires an event.
+Run `python tools/serve.py`, then open `http://localhost:8765/preview/?w=game-scene&primary=calm&secondary=order`. Any field can go in the query string, so add `&trainSeconds=15` to watch a sub train end quickly, or `&layout=duo&guestName=Guest` for the duo layout. Chat in the preview is a mock of ProChat with made-up messages. In the browser console, `sendChat("!win")` sends a command as the broadcaster, and `sendEvent("follower-latest", { name: "someone" })` fires an event.
 
 To start a sub train, send two or more subs: `sendEvent("subscriber-latest", { name: "someone", amount: 1 })`. A gift bomb is `sendEvent("subscriber-latest", { bulkGifted: true, sender: "someone", amount: 50 })`. The unit tests for the train's counting and timing run with `node --test tests/game-scene-train.test.js`.

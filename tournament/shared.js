@@ -5,8 +5,10 @@
 // (obs-websocket v5, BroadcastCustomEvent). The overlay listens for those broadcasts and draws them. Messages are
 // the eventData of a CustomEvent, always tagged { rb: 'tournament' }:
 //   { type: 'state', state }          the full match state (control → everyone)
-//   { type: 'spotlight', spotlight }  a card that was just played, { image, name }, from the card detector. The
-//                                     overlay fades it in over the bottom right, holds it, then fades it out.
+//   { type: 'spotlight', spotlight }  a card that was just played, { image, name }, from the card detector (or the
+//                                     control panel's effect Test button, which adds a look). The overlay fades it in
+//                                     over the bottom right, holds it, then fades it out, and plays the card's effect
+//                                     if it has one (effects/index.js) and effects are on.
 //   { type: 'hello' }                 "send me the state" (overlay or detector → control, on connect)
 //   { type: 'detector', detector }    the card detector's status, every 10 s (detector → control panel)
 //   { type: 'flag', flag }            "the detector got something wrong here", { note } (control panel → detector)
@@ -28,6 +30,7 @@ function defaultState() {
     event: { store: '', set: '', name: '' },
     round: 'Round 1',
     chat: false, // the bottom-right chat box (Prochat sits under the overlay there)
+    effects: true, // card effects (effects/index.js) play when their card is played
     timer: { minutes: DEFAULT_TIMER_MINUTES, running: false, endsAt: 0, remainingMs: DEFAULT_TIMER_MINUTES * 60000 }
   };
 }
@@ -66,6 +69,7 @@ function normaliseState(input) {
     round: str(s.round, d.round, 40),
     // Older saved states had bottomRight: 'card' | 'chat' | 'empty' instead.
     chat: typeof s.chat === 'boolean' ? s.chat : s.bottomRight === 'chat',
+    effects: typeof s.effects === 'boolean' ? s.effects : d.effects,
     timer: { ...d.timer }
   };
   const t = s.timer && typeof s.timer === 'object' ? s.timer : {};
@@ -189,9 +193,11 @@ function readMessage(eventData) {
   return eventData;
 }
 
+// A card with no image isn't shown bottom right, but its name can still set off its effect.
+// look: which of the card effect's looks to play (only the Test button sends one; otherwise the list's look plays).
 function normaliseSpotlight(s) {
-  if (!s || typeof s !== 'object' || typeof s.image !== 'string' || !s.image) return { image: '', name: '' };
-  return { image: s.image, name: str(s.name, '', 80) };
+  if (!s || typeof s !== 'object') return { image: '', name: '', look: '' };
+  return { image: typeof s.image === 'string' ? s.image : '', name: str(s.name, '', 80), look: str(s.look, '', 40) };
 }
 
 // ---- Roulette wheel (the coin flip) ------------------------------------------------------------------------------

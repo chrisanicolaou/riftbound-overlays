@@ -42,6 +42,12 @@ test('normalise clamps and rejects bad values', () => {
   assert.equal(s.timer.running, false);
 });
 
+test('card effects are on unless turned off', () => {
+  assert.equal(t.normaliseState({}).effects, true);
+  assert.equal(t.normaliseState({ effects: false }).effects, false);
+  assert.equal(t.normaliseState({ effects: 'no' }).effects, true);
+});
+
 test('chat on/off, and older saved states with bottomRight', () => {
   assert.equal(t.normaliseState({ chat: true }).chat, true);
   assert.equal(t.normaliseState({ bottomRight: 'chat' }).chat, true);
@@ -128,9 +134,16 @@ test('only tagged tournament messages are read', () => {
   assert.equal(t.readMessage({ rb: 'tournament', type: 'hello' }).type, 'hello');
 });
 
-test('spotlight needs an image', () => {
-  assert.deepEqual(t.normaliseSpotlight({ name: 'x' }), { image: '', name: '' });
-  assert.deepEqual(t.normaliseSpotlight({ image: 'cards/a.png', name: 'Seal of Discord' }), { image: 'cards/a.png', name: 'Seal of Discord' });
+test('spotlight: a missing image is blank, but the name stays (for card effects)', () => {
+  assert.deepEqual(t.normaliseSpotlight({ name: 'x' }), { image: '', name: 'x', look: '' });
+  assert.deepEqual(t.normaliseSpotlight({ image: 42, name: 'x' }), { image: '', name: 'x', look: '' });
+  assert.deepEqual(t.normaliseSpotlight(null), { image: '', name: '', look: '' });
+  assert.deepEqual(t.normaliseSpotlight({ image: 'cards/a.png', name: 'Seal of Discord' }), { image: 'cards/a.png', name: 'Seal of Discord', look: '' });
+});
+
+test('spotlight: the Test button can ask for a look', () => {
+  assert.equal(t.normaliseSpotlight({ name: 'Falling Star', look: 'fire' }).look, 'fire');
+  assert.equal(t.normaliseSpotlight({ name: 'Falling Star', look: 7 }).look, '');
 });
 
 test('detector status: off when silent, stopped or stale', () => {

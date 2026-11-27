@@ -82,6 +82,8 @@ select option { background: var(--night-900); }
 .det[data-s="warn"] .det__dot, .det[data-s="off"] .det__dot { background: var(--warn); }
 .det[data-s="warn"] { color: var(--warn); }
 .flag input { flex: 1; min-width: 0; }
+.fxpick select { flex: 1; min-width: 0; }
+.fxpick .btn { flex: none; padding: 9px 16px; }
 .row .btn--flag { flex: none; padding: 9px 16px; box-shadow: inset 0 0 0 1px #ff919666; }
 
 .player { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }

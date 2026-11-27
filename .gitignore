@@ -4,6 +4,9 @@ preview/alert-sound.*
 preview/game-sample.webp
 *.wav
 *.mp3
+# ...except the tournament overlay's card effect sounds, which belong with the effects.
+!tournament/effects/**/*.mp3
+!tournament/effects/**/*.wav
 
 # Scratch space for planning tools.
 .superpowers/

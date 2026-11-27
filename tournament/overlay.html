@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <title>Riftbound tournament overlay</title>
 <!-- OBS Browser Source: Local file, 1920×1080. Fully offline: fonts and scripts are all local.
-     Open it in a browser with ?preview to see camera stand-ins and sample data. -->
+     Open it in a browser with ?preview to see camera stand-ins and sample data. Add &board=<picture> to show a picture
+     of the board in the overhead camera's place (a 1920×1080 frame from the camera, e.g. one of the detector's
+     captures: board=detector/captures/<run>/frames/000400.jpg). -->
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="overlay.css">
 </head>
@@ -22,6 +24,9 @@
   <div class="side side-r"></div>
   <div class="gold-v" style="left: 338px"></div>
   <div class="gold-v" style="left: 1580px"></div>
+
+  <!-- Card effects (effects/), over the board but under the score bar. Each one fills this box while it plays. -->
+  <div class="fx" id="fx"></div>
 
   <!-- Score track -->
   <div class="score">
@@ -137,10 +142,27 @@
   <div class="wheel" id="wheel" hidden></div>
 
 </div>
+
+<!-- Only with ?preview: tries the card effects (outside #ov, so clicking here doesn't spin the wheel). -->
+<form class="fxtest" id="fxtest" hidden>
+  <p class="fxtest__title">Card effects</p>
+  <div class="fxtest__row">
+    <select id="fxtestEffect" aria-label="Effect"></select>
+    <select id="fxtestLook" aria-label="Look"></select>
+  </div>
+  <div class="fxtest__row">
+    <select id="fxtestSpeed" aria-label="Speed">
+      <option value="1">Full speed</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option>
+    </select>
+    <button type="submit">Play</button>
+  </div>
+</form>
 <script src="config.example.js"></script>
 <script src="config.js" onerror="void 0"></script>
 <script src="shared.js"></script>
 <script src="wheel.js"></script>
+<script src="effects/index.js"></script>
+<script src="effects/player.js"></script>
 <script src="overlay.js"></script>
 </body>
 </html>

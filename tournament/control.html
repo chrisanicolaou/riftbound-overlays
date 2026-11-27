@@ -104,6 +104,20 @@
   </section>
 
   <section class="box">
+    <p class="eyebrow">Card effects</p>
+    <div class="seg" id="effects">
+      <button type="button" data-effects="on">On</button>
+      <button type="button" data-effects="off">Off</button>
+    </div>
+    <select id="effectPick" aria-label="Card effect to test"></select>
+    <div class="row fxpick">
+      <select id="effectLook" aria-label="Look to test"></select>
+      <button type="button" class="btn" id="effectTest">Test</button>
+    </div>
+    <p class="hint" id="effectHint">An animation and sound over the board when the detector sees one of these cards. Test plays it on the overlay, in the look you pick, as if the card had just been played, so it's on stream if you're live. Matches use the look marked "in use".</p>
+  </section>
+
+  <section class="box">
     <p class="eyebrow">Event</p>
     <label class="field"><span>Store</span><input type="text" id="evStore" maxlength="60" autocomplete="off"></label>
     <label class="field"><span>Set</span><input type="text" id="evSet" maxlength="60" autocomplete="off"></label>
@@ -124,6 +138,8 @@
 <script src="config.js" onerror="void 0"></script>
 <script src="legends.js"></script>
 <script src="shared.js"></script>
+<script src="effects/index.js"></script>
+<script src="effects/player.js"></script>
 <script src="control.js"></script>
 </body>
 </html>

@@ -29,7 +29,7 @@ A strip over the top of the game for every Twitch follow, sub, gift sub, cheer a
 
 ### Making a quiet sound loud enough
 
-Run `python -m http.server 8765` in the repo root and open `http://localhost:8765/tools/boost-sound.html`. Pick the sound and download the MP3 it makes, which peaks at -1 dBFS. Upload that MP3 to "Alert sound" (StreamElements doesn't take WAVs). The booster runs in the browser and uploads nothing. Don't commit sound files to this repo.
+Run `python tools/serve.py` and open `http://localhost:8765/tools/boost-sound.html`. Pick the sound and download the MP3 it makes, which peaks at -1 dBFS. Upload that MP3 to "Alert sound" (StreamElements doesn't take WAVs). The booster runs in the browser and uploads nothing. Don't commit sound files to this repo.
 
 ## OBS
 
@@ -58,7 +58,7 @@ The activity feed's "skip alert" button ends the strip on screen, and its "mute 
 
 In the StreamElements editor, use the emulate buttons for follows, subs, gifts, cheers and raids.
 
-Locally, run `python -m http.server 8765` in the repo root and open:
+Locally, run `python tools/serve.py` and open:
 
 `http://localhost:8765/preview/?w=alerts&primary=calm&secondary=order&avatar=avatar.png&alertSound=alert-sound.mp4&gameshot=game-sample.webp`
 

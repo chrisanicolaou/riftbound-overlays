@@ -98,6 +98,40 @@ cl.broadcast_custom_event({"rb": "tournament", "type": "spotlight", "from": "det
 
 To try it without a detector, open the browser source's Interact window, or the overlay in a browser, and run `setCard('cards/OGN-066.png')` in the console.
 
+## Card effects
+
+Some cards play an animation, with a sound, over the board when they're played. So far there's one: **Falling Star**, a meteor shower. Shooting stars streak across the board, and two big falling stars (one for each "deal 3") strike it with a flash, a glint and a shockwave. The card still fades in bottom right as usual. **Card effects: On / Off** in the control panel turns them all on or off. They're on by default.
+
+**No effect lasts longer than 2 seconds from start to finish.** It should land like a punch, not hold up the match. `CARD_EFFECT_MAX_MS` in `effects/index.js` sets the limit, the tests fail an effect that's longer, and the overlay cuts one off there anyway.
+
+Effects go by card name, so every printing of a card (alternate arts, reprints) plays it. The detector needs nothing new: it already sends the name of every card it shows. It only shows units, gear and spells, so only those can have effects. If it shows a wrong card, a wrong effect plays too, so Flag it as usual.
+
+### Sound
+
+Each effect plays a sound file from its own folder as it starts, e.g. `effects/falling-star/falling-star.mp3`. Until the file is there, the effect plays without sound, and the overlay's console names the file it's missing. These sounds are committed, unlike the repo's other sounds (`.gitignore` makes an exception for `tournament/effects/`). The repo is public, so only use sounds you're allowed to share.
+
+For matching a sound to Falling Star: shooting stars start straight away, the strikes land 0.6 s and 0.95 s in (each big star is visible for 0.32 s before it lands), and the whole effect is over at 2 s. The sound plays to its end, so keep it about as short.
+
+In the overlay Browser Source's properties, tick **Control audio via OBS**. The sound then goes through OBS, with its own slider in the Audio Mixer, and into the stream and recording. Without it, the sound plays straight to your speakers. Use `volume` in `effects/index.js` to balance effects against each other.
+
+### Trying one out
+
+- **In OBS:** in the control panel's Card effects box, pick one and a look, and press **Test**. It sends the card to the overlay just as the detector would, so you get the effect, in that look, and the card bottom right. It goes out on stream if you're live. With effects off, only the card shows. The look marked "in use" is the one matches get.
+- **In a browser:** run `python tools/serve.py` in the repo and open `http://localhost:8765/tournament/overlay.html?preview`. A Card effects box in the left column plays any effect, in any of its looks, at full, half or quarter speed (the sound slows down too). Add `&board=detector/captures/<run>/frames/000400.jpg` (any 1920×1080 frame from the overhead camera) to see it over a real board. `&look=fire` and `&speed=0.25` preset the box.
+- **In the console** (of a browser; OBS's Browser Source has none): `testCard('Falling Star')` plays the card as if the detector had seen it, and `testCard('Falling Star', 'gold')` in a given look. `playEffect('falling-star', 'fire', 0.25)` plays only the effect, in any look and speed, even with effects off.
+
+### Looks
+
+An effect can come in several looks. Falling Star has **Card art** (in use: pink, cyan and white, like the card's artwork), **Fiery** (Fury red and orange, with smoke trails) and **Overlay gold** (the overlay's gold on navy, with diamond shockwaves and gem sparkles). `look` in `effects/index.js` picks the one that plays in matches. The panel's Test button can play any of them.
+
+### Adding an effect
+
+1. Make a folder `effects/<id>/` with an `effect.js`. It calls `defineCardEffect('<id>', { looks, durationMs, play(stage) })`, with `durationMs` at most 2000. `play` sets the effect up in `stage.el`, a box over the whole board, and can return `draw(t)`, which then runs on every frame with the time since the start. `effects/player.js` describes the rest, and `falling-star/effect.js` is a full example. Keep the random choices in a plain function (like Falling Star's `plan`), so the tests can check them.
+2. Put its sound in the same folder.
+3. Add it to `CARD_EFFECTS` in `effects/index.js`: the card names, a sample picture for the Test button, the sound file, the volume and the look.
+
+The overlay loads every effect in the list when it starts, and the control panel's Test list and the preview's box pick it up. `node --test tests/tournament-effects.test.js` checks that each listed effect has its folder and registers itself, and that its card names are real cards (when `cards/cards.json` is there).
+
 ## Messages
 
 Every message is the `eventData` of an obs-websocket `CustomEvent`, tagged `"rb": "tournament"`, with `from` set to the sender. Senders ignore their own messages.
@@ -105,16 +139,16 @@ Every message is the `eventData` of an obs-websocket `CustomEvent`, tagged `"rb"
 | `type` | Sent by | Carries |
 |---|---|---|
 | `state` | control panel, on every change and whenever it connects | the whole match state (see `defaultState()` in `shared.js`) |
-| `spotlight` | the card detector | `{ image, name }` of a card just played; the overlay shows it once and doesn't keep it |
+| `spotlight` | the card detector, or the control panel's effect Test button | `{ image, name }` of a card just played; the overlay shows it once and doesn't keep it, and plays its card effect if it has one. The Test button adds `look`, the effect's look to play |
 | `hello` | overlay or card detector, when it connects | nothing; the control panel replies with `state` |
 | `detector` | the card detector, every 10 s | its status for the control panel: `{ mode, why, shown, last, flags, recording, sending }` (mode: watching, quiet, waiting, starting, no camera, no OBS, stopped) |
 | `flag` | control panel (Flag button) | `{ note }`: the detector notes the moment and keeps that game's recording |
 
 ## Preview without OBS
 
-Open `overlay.html?preview` in Chrome. It shows camera stand-ins and sample data, and in the console `setOverlayState({...})` and `setCard(...)` change what it shows. To test the full link, run OBS with the WebSocket server on and open both pages.
+Run `python tools/serve.py` in the repo and open `http://localhost:8765/tournament/overlay.html?preview` in Chrome. That server tells the browser not to cache, so after an edit a reload always gets the new files; with plain `python -m http.server`, a browser can keep old copies of some files for minutes and the page can break silently. The preview shows camera stand-ins and sample data, and in the console `setOverlayState({...})` and `setCard(...)` change what it shows. To test the full link, run OBS with the WebSocket server on and open both pages.
 
-Unit tests for the shared logic (score track, badges, timer, WebSocket authentication): `node --test tests/tournament.test.js`.
+Unit tests for the shared logic (score track, badges, timer, WebSocket authentication): `node --test tests/tournament.test.js`. For the card effects: `node --test tests/tournament-effects.test.js`.
 
 ## Files
 
@@ -123,6 +157,9 @@ Unit tests for the shared logic (score track, badges, timer, WebSocket authentic
 | `overlay.html`, `overlay.css`, `overlay.js` | The overlay |
 | `control.html`, `control.css`, `control.js` | The control panel |
 | `shared.js` | State, score, badges, timer and the obs-websocket client, used by both pages |
+| `effects/index.js` | The list of card effects and which cards set them off, used by both pages |
+| `effects/player.js` | Loads and plays the card effects on the overlay |
+| `effects/<id>/` | One card effect: its `effect.js` and its sound |
 | `legends.js` | Legend names and titles for the dropdowns |
 | `config.example.js` → `config.js` | WebSocket host, port and password (`config.js` is git-ignored) |
 | `cardback.png` | The card back shown bottom right while chat is off |
